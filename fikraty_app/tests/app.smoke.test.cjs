@@ -282,7 +282,7 @@ test('encrypted backup round-trips and rejects an incorrect passphrase', async t
   const envelope = await dom.window.FikratyBackup.encryptBackupData(payload, 'عبارة مرور اختبار قوية 123');
   assert.equal(envelope.format, 'fikraty-encrypted-backup');
   const restored = await dom.window.FikratyBackup.decryptBackupData(envelope, 'عبارة مرور اختبار قوية 123');
-  assert.deepEqual(restored.data, payload.data);
+  assert.deepEqual(JSON.parse(JSON.stringify(restored.data)), payload.data);
   await assert.rejects(
     dom.window.FikratyBackup.decryptBackupData(envelope, 'عبارة مرور خاطئة تمامًا'),
     /تعذر فتح النسخة/
