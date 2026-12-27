@@ -1,6 +1,6 @@
-const CACHE_NAME = 'fikraty-shell-v6';
+const CACHE_NAME = 'fikraty-shell-v7';
 const CACHE_PREFIX = 'fikraty-shell-';
-const APP_FILES = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest'];
+const APP_FILES = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
