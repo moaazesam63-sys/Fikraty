@@ -369,3 +369,38 @@ test('backup validation rejects duplicate IDs and restore replaces all stores at
   assert.deepEqual((await readAll('projects')).map(item=>item.id), ['new-project']);
   assert.deepEqual((await readAll('tasks')).map(item=>item.id), ['new-task']);
 });
+
+
+test('idea categories and favorites are saved and filter the ideas list', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  assert.ok(dom.window.document.getElementById('idea-category'), 'Idea category selector should exist');
+  assert.ok(dom.window.document.getElementById('idea-category-filter'), 'Category filter should exist');
+  assert.ok(dom.window.document.getElementById('idea-favorites-only'), 'Favorites filter should exist');
+
+  setValue(dom, 'idea-title', 'فكرة العمل');
+  setValue(dom, 'idea-notes', 'تفاصيل');
+  dom.window.document.getElementById('idea-category').value = 'عمل';
+  submit(dom, 'idea-form');
+  await until(async () => (await readAll('ideas')).some(item => item.title === 'فكرة العمل'), 'Categorized idea was not saved');
+  let saved = (await readAll('ideas')).find(item => item.title === 'فكرة العمل');
+  assert.equal(saved.category, 'عمل');
+  assert.equal(saved.favorite, false);
+
+  const favoriteButton = dom.window.document.querySelector('[data-action="favorite"][data-id="' + saved.id + '"]');
+  assert.ok(favoriteButton, 'Favorite action should appear on the idea card');
+  favoriteButton.click();
+  await until(async () => (await readAll('ideas')).find(item => item.id === saved.id)?.favorite === true, 'Favorite state was not saved');
+
+  dom.window.document.getElementById('idea-category-filter').value = 'تعلم';
+  dom.window.document.getElementById('idea-category-filter').dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+  assert.match(dom.window.document.getElementById('all-ideas').textContent, /لا توجد أفكار تطابق البحث/);
+
+  dom.window.document.getElementById('idea-category-filter').value = 'all';
+  dom.window.document.getElementById('idea-category-filter').dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+  dom.window.document.getElementById('idea-favorites-only').checked = true;
+  dom.window.document.getElementById('idea-favorites-only').dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+  assert.match(dom.window.document.getElementById('all-ideas').textContent, /فكرة العمل/);
+  assert.doesNotMatch(dom.window.document.getElementById('all-ideas').textContent, /فكرة أخرى غير مفضلة/);
+});
