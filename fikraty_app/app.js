@@ -330,6 +330,26 @@ async function init() {
   document.getElementById('idea-search').addEventListener('input', renderIdeas);
   document.getElementById('all-ideas').addEventListener('click', () => {});
   document.getElementById('cancel-edit').addEventListener('click', resetIdeaForm);
+  document.getElementById('quick-capture-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
+    const raw = document.getElementById('quick-capture-text').value.trim();
+    if (!raw) return showToast('اكتب الفكرة أولًا.');
+    const lines = raw.split(/\\r?\\n/);
+    const firstLine = (lines.shift() || '').trim();
+    const title = (firstLine || raw).slice(0, 100);
+    const overflow = firstLine.length > 100 ? firstLine.slice(100) : '';
+    const notes = [overflow, ...lines].filter(Boolean).join('\\n').trim();
+    try {
+      const now = Date.now();
+      await saveIdea({id:newId(),title,notes,createdAt:now,updatedAt:now,syncState:'local-only',captureMethod:'quick'});
+      event.target.reset();
+      await renderAll();
+      showToast('تم التقاط الفكرة وحفظها على هذا الجهاز.');
+    } catch {
+      showToast('تعذر حفظ الفكرة السريعة. لم نحذف أي بيانات موجودة.');
+    }
+  });
   document.getElementById('idea-form').addEventListener('submit', async event => {
     event.preventDefault(); if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
     const title = document.getElementById('idea-title').value.trim(); const notes = document.getElementById('idea-notes').value.trim(); const existingId = document.getElementById('idea-id').value;
