@@ -244,7 +244,7 @@ function setupVoiceInput() {
       .map(result => result[0].transcript.trim())
       .filter(Boolean).join(' ');
     if (!transcript) return;
-    notes.value = [notes.value.trim(), transcript].filter(Boolean).join(notes.value.trim() ? '\\n' : '');
+    notes.value = [notes.value.trim(), transcript].filter(Boolean).join(notes.value.trim() ? '\n' : '');
     notes.dispatchEvent(new Event('input', {bubbles:true}));
     status.textContent = 'أُضيف النص إلى التفاصيل. راجعه وعدّله قبل حفظ الفكرة.';
   };
