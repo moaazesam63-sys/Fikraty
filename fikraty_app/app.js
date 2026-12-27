@@ -40,19 +40,27 @@ function getAll(name) {
     request.onerror = () => reject(request.error);
   });
 }
-function putRecord(name, record) {
+function runWriteTransaction(name, operation) {
   return new Promise((resolve, reject) => {
-    const request = objectStore(name, 'readwrite').put(record);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
+    let transaction;
+    try {
+      transaction = db.transaction(name, 'readwrite');
+      operation(transaction.objectStore(name));
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('تم إلغاء عملية الحفظ.'));
+    transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء الحفظ.'));
   });
 }
+function putRecord(name, record) {
+  return runWriteTransaction(name, store => store.put(record));
+}
 function deleteRecord(name, id) {
-  return new Promise((resolve, reject) => {
-    const request = objectStore(name, 'readwrite').delete(id);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
+  return runWriteTransaction(name, store => store.delete(id));
 }
 const getAllIdeas = () => getAll('ideas');
 const saveIdea = idea => putRecord('ideas', idea);
