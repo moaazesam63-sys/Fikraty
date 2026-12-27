@@ -1,0 +1,13 @@
+{
+  "name": "fikraty-app",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Automated smoke tests for the Fikraty offline-first web app",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.4",
+    "jsdom": "^26.1.0"
+  }
+}
