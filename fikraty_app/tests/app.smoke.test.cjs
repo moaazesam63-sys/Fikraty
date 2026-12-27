@@ -230,3 +230,33 @@ test('voice input appends final Arabic transcription without replacing existing 
   assert.equal(button.getAttribute('aria-pressed'), 'false');
   assert.equal(button.textContent, '🎙 إدخال صوتي');
 });
+
+
+test('weekly report reflects ideas, projects, new tasks, and completed tasks', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  await dom.window.__fikratyReady;
+
+  setValue(dom, 'idea-title', 'فكرة التقرير الأسبوعي');
+  submit(dom, 'idea-form');
+  await until(async () => (await readAll('ideas')).length === 1, 'Idea for weekly report was not saved');
+
+  setValue(dom, 'project-title', 'مشروع التقرير الأسبوعي');
+  submit(dom, 'project-form');
+  await until(async () => (await readAll('projects')).length === 1, 'Project for weekly report was not saved');
+
+  setValue(dom, 'task-title', 'مهمة التقرير الأسبوعي');
+  submit(dom, 'task-form');
+  await until(async () => (await readAll('tasks')).length === 1, 'Task for weekly report was not saved');
+
+  const task = (await readAll('tasks'))[0];
+  click(dom, `[data-toggle-task="${task.id}"]`);
+  await until(async () => (await readAll('tasks'))[0]?.status === 'done', 'Task completion was not saved');
+
+  click(dom, '[data-view="reports"]');
+  await until(() => doc.querySelectorAll('#reports-content .report-card').length === 4, 'Weekly report did not render');
+  const values = Array.from(doc.querySelectorAll('#reports-content .report-card strong')).map(node => node.textContent);
+  assert.deepEqual(values, ['1', '1', '1', '1']);
+  assert.match(doc.getElementById('reports-content').textContent, /الأسبوع الحالي/);
+});
