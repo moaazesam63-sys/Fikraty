@@ -47,7 +47,7 @@ async function readAll(name) {
   db.close();
   return values;
 }
-function launchApp() {
+function launchApp(Recognition) {
   const dom = new JSDOM(html, {
     url: 'https://fikraty.test/',
     runScripts: 'outside-only',
@@ -55,6 +55,7 @@ function launchApp() {
   });
   Object.defineProperty(dom.window, 'indexedDB', { value: indexedDB, configurable: true });
   Object.defineProperty(dom.window, 'IDBKeyRange', { value: IDBKeyRange, configurable: true });
+  if (Recognition) Object.defineProperty(dom.window, 'SpeechRecognition', { value: Recognition, configurable: true });
   dom.window.crypto.randomUUID = randomUUID;
   dom.window.confirm = () => true;
   dom.window.scrollTo = () => {};
@@ -177,4 +178,54 @@ test('offline shell manifest and precache assets are consistent', () => {
     const localPath = path.resolve(root, file.startsWith('./') ? file.slice(2) : file);
     assert.ok(fs.existsSync(localPath), `Precache asset is missing: ${file}`);
   }
+});
+
+
+test('voice input falls back to writing when speech recognition is unavailable', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  const button = dom.window.document.getElementById('voice-idea-btn');
+  const status = dom.window.document.getElementById('voice-status');
+  assert.equal(button.disabled, true);
+  assert.match(button.textContent, /غير مدعوم/);
+  assert.match(status.textContent, /يمكنك استخدام الكتابة/);
+});
+
+test('voice input appends final Arabic transcription without replacing existing notes', async t => {
+  let recognition;
+  class FakeRecognition {
+    constructor() { recognition = this; }
+    start() { this.onstart?.(); }
+    stop() { this.onend?.(); }
+  }
+
+  const dom = launchApp(FakeRecognition);
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  const doc = dom.window.document;
+  const button = doc.getElementById('voice-idea-btn');
+  const notes = doc.getElementById('idea-notes');
+  const status = doc.getElementById('voice-status');
+
+  assert.equal(recognition.lang, 'ar-EG');
+  assert.equal(recognition.continuous, false);
+  assert.equal(recognition.interimResults, false);
+
+  notes.value = 'ملاحظات مكتوبة';
+  click(dom, '#voice-idea-btn');
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.match(status.textContent, /جارٍ الاستماع/);
+
+  const finalResult = [{ transcript: 'فكرة أريد تسجيلها' }];
+  finalResult.isFinal = true;
+  recognition.onresult({ resultIndex: 0, results: [finalResult] });
+  assert.equal(notes.value, 'ملاحظات مكتوبة\\nفكرة أريد تسجيلها');
+  assert.match(status.textContent, /أُضيف النص/);
+
+  recognition.onerror({ error: 'network' });
+  assert.match(status.textContent, /متابعة الكتابة/);
+  click(dom, '#voice-idea-btn');
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.equal(button.textContent, '🎙 إدخال صوتي');
 });
