@@ -63,7 +63,36 @@ function deleteRecord(name, id) {
   return runWriteTransaction(name, store => store.delete(id));
 }
 const getAllIdeas = () => getAll('ideas');
-const saveIdea = idea => putRecord('ideas', idea);
+function saveIdea(idea) {
+  return new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = db.transaction('ideas', 'readwrite');
+      const store = transaction.objectStore('ideas');
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const existing = request.result;
+        const validIds = new Set(existing.map(item => item.id));
+        const relatedIds = [...new Set((Array.isArray(idea.relatedIds) ? idea.relatedIds : []).filter(id => id && id !== idea.id && validIds.has(id)))];
+        const relatedSet = new Set(relatedIds);
+        const now = Date.now();
+        existing.forEach(item => {
+          if (item.id === idea.id) return;
+          const current = Array.isArray(item.relatedIds) ? item.relatedIds : [];
+          const shouldLink = relatedSet.has(item.id);
+          const hasLink = current.includes(idea.id);
+          if (shouldLink === hasLink) return;
+          const nextIds = shouldLink ? [...new Set([...current, idea.id])] : current.filter(id => id !== idea.id);
+          store.put({...item, relatedIds: nextIds, updatedAt: now});
+        });
+        store.put({...idea, relatedIds});
+      };
+    } catch (error) { reject(error); return; }
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('تم إلغاء حفظ الفكرة وروابطها.'));
+    transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء حفظ الفكرة وروابطها.'));
+  });
+}
 function deleteIdea(id) {
   return new Promise((resolve, reject) => {
     let transaction;
@@ -74,11 +103,13 @@ function deleteIdea(id) {
       const tasksStore = transaction.objectStore('tasks');
       const projectsRequest = projectsStore.getAll();
       const tasksRequest = tasksStore.getAll();
+      const ideasRequest = ideasStore.getAll();
       let projectsReady = false;
       let tasksReady = false;
+      let ideasReady = false;
 
       const unlinkReferences = () => {
-        if (!projectsReady || !tasksReady) return;
+        if (!projectsReady || !tasksReady || !ideasReady) return;
 
         projectsRequest.result.forEach(project => {
           const linkedIds = Array.isArray(project.ideaIds)
@@ -100,6 +131,13 @@ function deleteIdea(id) {
           }
         });
 
+        ideasRequest.result.forEach(idea => {
+          if (idea.id === id) return;
+          const relatedIds = Array.isArray(idea.relatedIds) ? idea.relatedIds : [];
+          if (relatedIds.includes(id)) {
+            ideasStore.put({...idea, relatedIds: relatedIds.filter(relatedId => relatedId !== id), updatedAt: Date.now()});
+          }
+        });
         ideasStore.delete(id);
       };
 
@@ -109,6 +147,10 @@ function deleteIdea(id) {
       };
       tasksRequest.onsuccess = () => {
         tasksReady = true;
+        unlinkReferences();
+      };
+      ideasRequest.onsuccess = () => {
+        ideasReady = true;
         unlinkReferences();
       };
     } catch (error) {
