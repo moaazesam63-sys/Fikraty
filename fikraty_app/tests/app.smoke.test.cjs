@@ -265,3 +265,40 @@ test('weekly report reflects ideas, projects, new tasks, and completed tasks', a
   assert.deepEqual(values, ['1', '1', '1', '1']);
   assert.match(doc.getElementById('reports-content').textContent, /الأسبوع الحالي/);
 });
+
+
+test('encrypted backup round-trips and rejects an incorrect passphrase', async t => {
+  const { webcrypto } = require('node:crypto');
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  Object.defineProperty(dom.window.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
+  await dom.window.__fikratyReady;
+  const payload = {format:'fikraty-backup',version:1,exportedAt:new Date().toISOString(),data:{
+    ideas:[{id:'idea-1',title:'فكرة'}],projects:[{id:'project-1',title:'مشروع'}],tasks:[{id:'task-1',title:'مهمة'}]
+  }};
+  const envelope = await dom.window.FikratyBackup.encryptBackupData(payload, 'عبارة مرور اختبار قوية 123');
+  assert.equal(envelope.format, 'fikraty-encrypted-backup');
+  const restored = await dom.window.FikratyBackup.decryptBackupData(envelope, 'عبارة مرور اختبار قوية 123');
+  assert.deepEqual(restored.data, payload.data);
+  await assert.rejects(
+    dom.window.FikratyBackup.decryptBackupData(envelope, 'عبارة مرور خاطئة تمامًا'),
+    /تعذر فتح النسخة/
+  );
+});
+
+test('backup validation rejects duplicate IDs and restore replaces all stores atomically', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  const api = dom.window.FikratyBackup;
+  const payload = {format:'fikraty-backup',version:1,data:{
+    ideas:[{id:'new-idea',title:'فكرة مستعادة'}],
+    projects:[{id:'new-project',title:'مشروع مستعاد'}],
+    tasks:[{id:'new-task',title:'مهمة مستعادة'}]
+  }};
+  assert.throws(() => api.validateBackupPayload({...payload,data:{...payload.data,ideas:[{id:'same'},{id:'same'}]}}), /معرّف مكرر/);
+  await api.restoreBackupData(payload);
+  assert.deepEqual((await readAll('ideas')).map(item=>item.id), ['new-idea']);
+  assert.deepEqual((await readAll('projects')).map(item=>item.id), ['new-project']);
+  assert.deepEqual((await readAll('tasks')).map(item=>item.id), ['new-task']);
+});
