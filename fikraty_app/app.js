@@ -125,7 +125,33 @@ const getAllProjects = () => getAll('projects');
 const getAllTasks = () => getAll('tasks');
 const saveProject = project => putRecord('projects', project);
 const saveTask = task => putRecord('tasks', task);
-const deleteProject = id => deleteRecord('projects', id);
+function deleteProject(id) {
+  return new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = db.transaction(['projects', 'tasks'], 'readwrite');
+      const projectsStore = transaction.objectStore('projects');
+      const tasksStore = transaction.objectStore('tasks');
+      const tasksRequest = tasksStore.getAll();
+
+      tasksRequest.onsuccess = () => {
+        tasksRequest.result.forEach(task => {
+          if (task.projectId === id) {
+            tasksStore.put({...task, projectId: '', updatedAt: Date.now()});
+          }
+        });
+        projectsStore.delete(id);
+      };
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('تم إلغاء عملية حذف المشروع.'));
+    transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء حذف المشروع.'));
+  });
+}
 const deleteTask = id => deleteRecord('tasks', id);
 function newId() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 function showToast(message) {
@@ -369,10 +395,12 @@ async function init() {
       const project = (await getAllProjects()).find(item => item.id === id);
       if (!project || !confirm(`حذف المشروع «${project.title}»؟ ستظل المهام محفوظة دون ارتباط بهذا المشروع.`)) return;
       try {
-        const tasks = await getAllTasks();
-        await Promise.all(tasks.filter(task => task.projectId === id).map(task => saveTask({...task, projectId:'', updatedAt:Date.now()})));
-        await deleteProject(id); await renderAll(); showToast('تم حذف المشروع مع الاحتفاظ بمهامه.');
-      } catch { showToast('تعذر حذف المشروع.'); }
+        await deleteProject(id);
+        await renderAll();
+        showToast('تم حذف المشروع مع الاحتفاظ بمهامه دون ارتباط به.');
+      } catch {
+        showToast('تعذر حذف المشروع. لم تُحذف بياناته أو مهامه.');
+      }
       return;
     }
     const deleteTaskButton = event.target.closest('[data-delete-task]');
