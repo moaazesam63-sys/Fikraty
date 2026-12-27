@@ -238,7 +238,10 @@ async function renderIdeas() {
   };
   recent.innerHTML = ideas.slice(0, 4).map(markup).join('');
   document.getElementById('search-count').textContent = query ? `${filtered.length} نتيجة` : `${ideas.length} فكرة`;
-  all.innerHTML = filtered.length ? filtered.map(idea => `<article class="idea-card" data-idea-id="${escapeHtml(idea.id)}"><div class="idea-card-head"><b>${escapeHtml(idea.title)}</b><small>أضيفت في ${formatDate(idea.createdAt)}</small></div>${idea.notes ? `<p>${escapeHtml(idea.notes)}</p>` : '<p>لا توجد تفاصيل إضافية بعد.</p>'}<div class="idea-actions"><button type="button" data-action="edit" data-id="${escapeHtml(idea.id)}">تعديل</button><button type="button" class="danger" data-action="delete" data-id="${escapeHtml(idea.id)}">حذف</button></div></article>`).join('') : '<div class="empty-state">لا توجد أفكار تطابق البحث.</div>';
+  all.innerHTML = filtered.length ? filtered.map(idea => {
+    const relatedTitles = (Array.isArray(idea.relatedIds) ? idea.relatedIds : []).map(id => ideas.find(item => item.id === id)?.title).filter(Boolean);
+    return `<article class="idea-card" data-idea-id="${escapeHtml(idea.id)}"><div class="idea-card-head"><b>${escapeHtml(idea.title)}</b><small>أضيفت في ${formatDate(idea.createdAt)}</small></div>${idea.notes ? `<p>${escapeHtml(idea.notes)}</p>` : '<p>لا توجد تفاصيل إضافية بعد.</p>'}${relatedTitles.length ? `<small class="related-ideas">أفكار مرتبطة: ${relatedTitles.map(escapeHtml).join('، ')}</small>` : ''}<div class="idea-actions"><button type="button" data-action="edit" data-id="${escapeHtml(idea.id)}">تعديل</button><button type="button" class="danger" data-action="delete" data-id="${escapeHtml(idea.id)}">حذف</button></div></article>`;
+  }).join('') : '<div class="empty-state">لا توجد أفكار تطابق البحث.</div>';
 }
 function resetIdeaForm() {
   const form = document.getElementById('idea-form');
