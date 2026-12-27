@@ -78,8 +78,25 @@
       </section>
       <section id="view-calendar" class="view"><div class="section-intro"><div><p class="eyebrow">نظرة على وقتك</p><h2>التقويم والتذكيرات</h2><p>مواعيد المهام القادمة والمتأخرة، مع تذكيرات تظهر عند فتح التطبيق.</p></div></div><div class="calendar-toolbar"><button class="primary-btn" id="enable-notifications" type="button">تفعيل إشعارات المتصفح</button><span id="notification-status">التذكيرات داخل التطبيق مفعّلة عند فتحه</span></div><div class="calendar-columns"><section><div class="manager-list-heading"><h3>مهام اليوم والمتأخرة</h3><span class="count-chip" id="overdue-count">0</span></div><div id="overdue-list" class="manager-grid"></div></section><section><div class="manager-list-heading"><h3>القادمة خلال 30 يومًا</h3><span class="count-chip" id="upcoming-count">0</span></div><div id="upcoming-list" class="manager-grid"></div></section></div><div class="manager-list-heading"><h3>كل التذكيرات المحددة</h3></div><div id="reminders-list" class="manager-grid"></div></section>
       <section id="view-reports" class="view"><div class="section-intro"><div><p class="eyebrow">صورة أوضح لتقدمك</p><h2>تقاريري</h2><p>ملخص أسبوعي للأفكار والمشروعات والمهام.</p></div></div><div id="reports-content" aria-live="polite"><div class="empty-state">جارٍ إعداد التقرير من بياناتك المحلية...</div></div></section>
-      <section id="view-settings" class="view"><div class="section-intro"><div><p class="eyebrow">تحكم في تجربتك</p><h2>الإعدادات</h2></div></div><div class="placeholder-panel"><span>⚙</span><h3>إعدادات التطبيق</h3><p>سيتم لاحقًا إضافة النسخ الاحتياطي، والمزامنة الاختيارية، وإدارة النماذج المحلية.</p></div></section>
-      <footer>فكرتي <span>•</span> إصدار تأسيسي تجريبي — البيانات محفوظة محليًا</footer>
+      <section id="view-settings" class="view">
+        <div class="section-intro"><div><p class="eyebrow">تحكم في بياناتك</p><h2>الإعدادات والنسخ الاحتياطي</h2><p>أنشئ نسخة مشفرة أو استعد بياناتك على هذا الجهاز.</p></div></div>
+        <section class="panel backup-panel">
+          <div class="panel-heading"><div><p class="eyebrow">حماية بياناتك</p><h3>نسخة احتياطية مشفرة</h3></div><span class="panel-symbol">⌑</span></div>
+          <p class="backup-description">تُشفّر النسخة باستخدام AES-256-GCM وعبارة مرور تختارها. لا تُرسل بياناتك إلى خادم.</p>
+          <label for="backup-password">عبارة مرور النسخة (12 حرفًا على الأقل)</label>
+          <input id="backup-password" type="password" minlength="12" autocomplete="new-password" placeholder="أنشئ عبارة مرور قوية" />
+          <button id="backup-export" class="primary-btn" type="button">إنشاء نسخة احتياطية مشفرة</button>
+          <div class="backup-divider"></div>
+          <label for="backup-file">ملف نسخة فكرتي</label>
+          <input id="backup-file" type="file" accept=".json,application/json" />
+          <label for="restore-password">عبارة مرور النسخة</label>
+          <input id="restore-password" type="password" autocomplete="current-password" placeholder="أدخل عبارة المرور المستخدمة عند النسخ" />
+          <button id="backup-import" class="backup-secondary" type="button">التحقق والاستعادة</button>
+          <p id="backup-status" class="backup-status" role="status" aria-live="polite">الاستعادة تستبدل البيانات الحالية على هذا الجهاز بعد تأكيدك. احتفظ بملف النسخة وعبارة المرور معًا.</p>
+        </section>
+        <div class="placeholder-panel sync-notice"><span>⇄</span><h3>المزامنة بين الأجهزة</h3><p>لم تُفعّل بعد؛ تحتاج إلى خدمة خلفية وحسابات ومزامنة آمنة. بياناتك الحالية تبقى محلية ولا يتم رفعها تلقائيًا.</p></div>
+      </section>
+      <footer>فكرتي <span>•</span> إصدار تطويري 0.5 — البيانات محفوظة محليًا</footer>
     </main>
   </div>
   <nav class="mobile-nav" aria-label="التنقل للموبايل"><button class="active" data-view="home">⌂<small>الرئيسية</small></button><button data-view="ideas">✧<small>أفكاري</small></button><button data-view="projects">▣<small>مشروعاتي</small></button><button data-view="tasks">✓<small>مهامي</small></button><button data-view="calendar">▦<small>التقويم</small></button></nav>
