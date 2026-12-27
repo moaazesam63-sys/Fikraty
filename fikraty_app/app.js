@@ -439,6 +439,110 @@ function setupVoiceInput() {
     }
   });
 }
+
+const BACKUP_FORMAT = 'fikraty-encrypted-backup';
+const BACKUP_ITERATIONS = 310000;
+const BACKUP_MAX_BYTES = 25 * 1024 * 1024;
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+async function deriveBackupKey(password, salt, usages) {
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt, iterations:BACKUP_ITERATIONS, hash:'SHA-256'},
+    material,
+    {name:'AES-GCM', length:256},
+    false,
+    usages
+  );
+}
+async function encryptBackupData(payload, password) {
+  if (typeof password !== 'string' || password.length < 12) throw new Error('استخدم عبارة مرور من 12 حرفًا على الأقل.');
+  const plain = new TextEncoder().encode(JSON.stringify(payload));
+  if (plain.byteLength > BACKUP_MAX_BYTES) throw new Error('حجم النسخة الاحتياطية أكبر من الحد المسموح.');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(password, salt, ['encrypt']);
+  const encrypted = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, plain);
+  return {
+    format:BACKUP_FORMAT, version:1, cipher:'AES-256-GCM',
+    kdf:'PBKDF2-SHA-256', iterations:BACKUP_ITERATIONS,
+    salt:bytesToBase64(salt), iv:bytesToBase64(iv),
+    ciphertext:bytesToBase64(new Uint8Array(encrypted))
+  };
+}
+function validateBackupPayload(payload) {
+  if (!payload || payload.format !== 'fikraty-backup' || payload.version !== 1 || !payload.data) {
+    throw new Error('ملف النسخة الاحتياطية غير صالح أو غير مدعوم.');
+  }
+  for (const name of ['ideas','projects','tasks']) {
+    const records = payload.data[name];
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('بيانات النسخة الاحتياطية غير مكتملة.');
+    const ids = new Set();
+    for (const record of records) {
+      if (!record || typeof record !== 'object' || Array.isArray(record) || typeof record.id !== 'string' || !record.id || record.id.length > 200 || ids.has(record.id)) {
+        throw new Error('تحتوي النسخة الاحتياطية على سجل غير صالح أو معرّف مكرر.');
+      }
+      ids.add(record.id);
+    }
+  }
+  return payload;
+}
+async function decryptBackupData(envelope, password) {
+  if (!envelope || envelope.format !== BACKUP_FORMAT || envelope.version !== 1 ||
+      envelope.cipher !== 'AES-256-GCM' || envelope.kdf !== 'PBKDF2-SHA-256' ||
+      !Number.isInteger(envelope.iterations) || envelope.iterations < 100000 || envelope.iterations > 1000000) {
+    throw new Error('صيغة النسخة الاحتياطية غير مدعومة.');
+  }
+  if (typeof password !== 'string' || !password) throw new Error('أدخل عبارة مرور النسخة الاحتياطية.');
+  const salt = base64ToBytes(envelope.salt);
+  const iv = base64ToBytes(envelope.iv);
+  const ciphertext = base64ToBytes(envelope.ciphertext);
+  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length > BACKUP_MAX_BYTES || ciphertext.length < 16) {
+    throw new Error('ملف النسخة الاحتياطية تالف أو غير مكتمل.');
+  }
+  const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt, iterations:envelope.iterations, hash:'SHA-256'},
+    keyMaterial, {name:'AES-GCM', length:256}, false, ['decrypt']
+  );
+  let plain;
+  try { plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ciphertext); }
+  catch { throw new Error('تعذر فتح النسخة. تأكد من عبارة المرور وسلامة الملف.'); }
+  try { return validateBackupPayload(JSON.parse(new TextDecoder().decode(plain))); }
+  catch (error) { if (error instanceof SyntaxError) throw new Error('محتوى النسخة الاحتياطية غير قابل للقراءة.'); throw error; }
+}
+async function createBackupPayload() {
+  const [ideas, projects, tasks] = await Promise.all([getAllIdeas(), getAllProjects(), getAllTasks()]);
+  return {format:'fikraty-backup', version:1, exportedAt:new Date().toISOString(), appVersion:'0.5.0', data:{ideas,projects,tasks}};
+}
+async function restoreBackupData(payload) {
+  validateBackupPayload(payload);
+  return new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = db.transaction(['ideas','projects','tasks'], 'readwrite');
+      for (const name of ['ideas','projects','tasks']) {
+        const store = transaction.objectStore(name);
+        store.clear();
+        payload.data[name].forEach(record => store.put(record));
+      }
+    } catch (error) { reject(error); return; }
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error('تعذرت استعادة النسخة؛ لم تكتمل عملية الاستبدال.'));
+    transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء استعادة النسخة.'));
+  });
+}
+window.FikratyBackup = {encryptBackupData, decryptBackupData, validateBackupPayload, restoreBackupData, createBackupPayload};
+
 async function init() {
   try { await openDatabase(); await renderAll(); }
   catch (error) { showToast(error.message || 'تعذر فتح مساحة الحفظ المحلية.'); }
@@ -651,6 +755,46 @@ async function init() {
   });
   document.getElementById('cancel-task-edit').addEventListener('click', resetTaskForm);
   document.getElementById('enable-notifications').addEventListener('click', async () => { if (!('Notification' in window)) return showToast('هذا المتصفح لا يدعم إشعارات النظام.'); const permission = await Notification.requestPermission(); document.getElementById('notification-status').textContent = permission === 'granted' ? 'تم السماح بإشعارات المتصفح' : 'لم يتم السماح بإشعارات المتصفح'; showToast(permission === 'granted' ? 'تم تفعيل الإشعارات.' : 'لم يتم منح إذن الإشعارات.'); });
+
+  document.getElementById('backup-export').addEventListener('click', async () => {
+    const password = document.getElementById('backup-password').value;
+    const status = document.getElementById('backup-status');
+    try {
+      if (!db) throw new Error('مساحة الحفظ غير متاحة حاليًا.');
+      status.textContent = 'جارٍ تجهيز نسخة مشفرة...';
+      const payload = await createBackupPayload();
+      const envelope = await encryptBackupData(payload, password);
+      const blob = new Blob([JSON.stringify(envelope, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fikraty-backup-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = 'تم إنشاء نسخة احتياطية مشفرة. احتفظ بالملف وعبارة المرور في مكان آمن.';
+    } catch (error) { status.textContent = error.message || 'تعذر إنشاء النسخة الاحتياطية.'; }
+  });
+  document.getElementById('backup-import').addEventListener('click', async () => {
+    const file = document.getElementById('backup-file').files[0];
+    const password = document.getElementById('restore-password').value;
+    const status = document.getElementById('backup-status');
+    try {
+      if (!db) throw new Error('مساحة الحفظ غير متاحة حاليًا.');
+      if (!file) throw new Error('اختر ملف النسخة الاحتياطية أولًا.');
+      if (file.size > BACKUP_MAX_BYTES) throw new Error('حجم الملف أكبر من الحد المسموح.');
+      const envelope = JSON.parse(await file.text());
+      const payload = await decryptBackupData(envelope, password);
+      const counts = ['ideas','projects','tasks'].map(name => payload.data[name].length);
+      if (!window.confirm(`سيتم استبدال البيانات المحلية الحالية بالنسخة المختارة.\nالأفكار: ${counts[0]} — المشروعات: ${counts[1]} — المهام: ${counts[2]}\nهل تريد المتابعة؟`)) return;
+      status.textContent = 'جارٍ استعادة البيانات...';
+      await restoreBackupData(payload);
+      await renderAll();
+      document.getElementById('backup-file').value = '';
+      document.getElementById('restore-password').value = '';
+      status.textContent = 'اكتملت الاستعادة بنجاح على هذا الجهاز.';
+    } catch (error) { status.textContent = error.message || 'تعذرت استعادة النسخة الاحتياطية.'; }
+  });
+
   await checkReminders();
   setInterval(() => checkReminders().catch(()=>{}), 60000);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => showToast('تعذر تفعيل وضع العمل دون إنترنت في هذا المتصفح.'));
