@@ -1,0 +1,152 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { JSDOM } = require('jsdom');
+const { indexedDB, IDBKeyRange } = require('fake-indexeddb');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(predicate, message) {
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await wait(20);
+  }
+  assert.fail(message || 'Timed out waiting for the app');
+}
+function setValue(dom, id, value) {
+  const element = dom.window.document.getElementById(id);
+  element.value = value;
+  element.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+}
+function submit(dom, id) {
+  const form = dom.window.document.getElementById(id);
+  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+}
+function click(dom, selector) {
+  const element = dom.window.document.querySelector(selector);
+  assert.ok(element, `Missing clickable element: ${selector}`);
+  element.click();
+}
+async function readAll(name) {
+  const open = indexedDB.open('fikraty-local', 3);
+  const db = await new Promise((resolve, reject) => {
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  const values = await new Promise((resolve, reject) => {
+    const request = db.transaction(name, 'readonly').objectStore(name).getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return values;
+}
+function launchApp() {
+  const dom = new JSDOM(html, {
+    url: 'https://fikraty.test/',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  Object.defineProperty(dom.window, 'indexedDB', { value: indexedDB, configurable: true });
+  Object.defineProperty(dom.window, 'IDBKeyRange', { value: IDBKeyRange, configurable: true });
+  dom.window.crypto.randomUUID = randomUUID;
+  dom.window.confirm = () => true;
+  dom.window.scrollTo = () => {};
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.eval(appSource);
+  return dom;
+}
+
+test('core ideas, links, projects, tasks, and reload persistence', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  await until(() => doc.getElementById('ideas-count').textContent === '0', 'App did not initialize');
+
+  // Create two ideas, then make their relationship reciprocal through the edit form.
+  setValue(dom, 'idea-title', 'فكرة أولى');
+  setValue(dom, 'idea-notes', 'تفاصيل أولى');
+  submit(dom, 'idea-form');
+  await until(() => doc.querySelectorAll('#all-ideas .idea-card').length === 1, 'First idea was not rendered');
+
+  setValue(dom, 'quick-capture-text', 'فكرة ثانية\nتفاصيل سريعة');
+  submit(dom, 'quick-capture-form');
+  await until(() => doc.querySelectorAll('#all-ideas .idea-card').length === 2, 'Quick capture did not save');
+
+  const ideasBeforeLink = await readAll('ideas');
+  const firstIdea = ideasBeforeLink.find(item => item.title === 'فكرة أولى');
+  const secondIdea = ideasBeforeLink.find(item => item.title === 'فكرة ثانية');
+  assert.ok(firstIdea && secondIdea);
+
+  click(dom, `#all-ideas [data-action="edit"][data-id="${firstIdea.id}"]`);
+  await until(() => doc.getElementById('idea-id').value === firstIdea.id, 'Idea edit form did not open');
+  const related = doc.getElementById('idea-related');
+  Array.from(related.options).find(option => option.value === secondIdea.id).selected = true;
+  submit(dom, 'idea-form');
+  await until(async () => (await readAll('ideas')).find(item => item.id === firstIdea.id)?.relatedIds?.includes(secondIdea.id), 'Idea relationship was not saved');
+
+  let ideas = await readAll('ideas');
+  assert.ok(ideas.find(item => item.id === secondIdea.id).relatedIds.includes(firstIdea.id), 'Related idea link must be reciprocal');
+
+  // Create and edit a project linked to the second idea.
+  const projectIdeas = doc.getElementById('project-ideas');
+  Array.from(projectIdeas.options).find(option => option.value === secondIdea.id).selected = true;
+  setValue(dom, 'project-title', 'مشروع تجريبي');
+  setValue(dom, 'project-description', 'وصف المشروع');
+  submit(dom, 'project-form');
+  await until(async () => (await readAll('projects')).length === 1, 'Project was not saved');
+
+  let projects = await readAll('projects');
+  const project = projects[0];
+  assert.ok(project.ideaIds.includes(secondIdea.id));
+  click(dom, `[data-edit-project="${project.id}"]`);
+  await until(() => doc.getElementById('project-id').value === project.id, 'Project edit form did not open');
+  setValue(dom, 'project-title', 'مشروع بعد التعديل');
+  submit(dom, 'project-form');
+  await until(async () => (await readAll('projects')).find(item => item.id === project.id)?.title === 'مشروع بعد التعديل', 'Project edit did not persist');
+
+  // Create and edit a task linked to the project and idea.
+  setValue(dom, 'task-title', 'مهمة تجريبية');
+  setValue(dom, 'task-notes', 'قبل التعديل');
+  doc.getElementById('task-project').value = project.id;
+  doc.getElementById('task-idea').value = secondIdea.id;
+  submit(dom, 'task-form');
+  await until(async () => (await readAll('tasks')).length === 1, 'Task was not saved');
+
+  let tasks = await readAll('tasks');
+  const task = tasks[0];
+  click(dom, `[data-edit-task="${task.id}"]`);
+  await until(() => doc.getElementById('task-id').value === task.id, 'Task edit form did not open');
+  setValue(dom, 'task-notes', 'بعد التعديل');
+  submit(dom, 'task-form');
+  await until(async () => (await readAll('tasks')).find(item => item.id === task.id)?.notes === 'بعد التعديل', 'Task edit did not persist');
+
+  // Deleting an idea must unlink it from other ideas, projects, and tasks.
+  click(dom, `#all-ideas [data-action="delete"][data-id="${secondIdea.id}"]`);
+  await until(async () => !(await readAll('ideas')).some(item => item.id === secondIdea.id), 'Idea was not deleted');
+  ideas = await readAll('ideas');
+  projects = await readAll('projects');
+  tasks = await readAll('tasks');
+  assert.ok(!ideas.find(item => item.id === firstIdea.id).relatedIds.includes(secondIdea.id));
+  assert.ok(!projects.find(item => item.id === project.id).ideaIds.includes(secondIdea.id));
+  assert.equal(tasks.find(item => item.id === task.id).ideaId, '');
+
+  // Deleting a project must retain its tasks and clear only their project reference.
+  click(dom, `[data-delete-project="${project.id}"]`);
+  await until(async () => !(await readAll('projects')).some(item => item.id === project.id), 'Project was not deleted');
+  tasks = await readAll('tasks');
+  assert.equal(tasks.length, 1, 'Deleting a project must not delete its tasks');
+  assert.equal(tasks[0].projectId, '');
+
+  // A fresh app instance must render the same local records after reload.
+  const reloaded = launchApp();
+  t.after(() => reloaded.window.close());
+  await until(() => reloaded.window.document.querySelectorAll('#all-ideas .idea-card').length === 1, 'Ideas did not survive reload');
+  await until(() => reloaded.window.document.querySelectorAll('#tasks-list .task-card').length === 1, 'Tasks did not survive reload');
+});
