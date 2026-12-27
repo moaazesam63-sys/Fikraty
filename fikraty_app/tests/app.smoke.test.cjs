@@ -14,7 +14,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate, message) {
   const deadline = Date.now() + 4000;
   while (Date.now() < deadline) {
-    if (predicate()) return;
+    if (await predicate()) return;
     await wait(20);
   }
   assert.fail(message || 'Timed out waiting for the app');
