@@ -373,6 +373,7 @@ function navigate(view) {
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   const titles = {home:'مساحة أفكارك',ideas:'أفكاري',projects:'مشروعاتي',tasks:'مهامي',calendar:'التقويم',reports:'تقاريري',settings:'الإعدادات'};
   document.getElementById('page-title').textContent = titles[view] || 'فكرتي';
+  if (view === 'reports' && db) renderReports().catch(() => showToast('تعذر تحديث التقرير الأسبوعي.'));
   window.scrollTo({top:0,behavior:'smooth'});
 }
 let voiceRecognition = null;
