@@ -314,6 +314,33 @@ test('mobile navigation includes weekly reports', async t => {
   assert.ok(dom.window.document.getElementById('view-reports'), 'Reports view should exist');
 });
 
+test('overdue reminders are checked on foreground return without duplicate notifications', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  class FakeNotification {
+    static permission = 'granted';
+    static sent = [];
+    constructor(title, options) { FakeNotification.sent.push({title, options}); }
+  }
+  Object.defineProperty(dom.window, 'Notification', {value:FakeNotification, configurable:true});
+  await dom.window.__fikratyReady;
+
+  setValue(dom, 'task-title', 'تذكير اختبار');
+  setValue(dom, 'task-reminder', '2000-01-01T00:00');
+  submit(dom, 'task-form');
+  await until(async () => (await readAll('tasks')).length === 1, 'Task with reminder was not saved');
+
+  dom.window.dispatchEvent(new dom.window.Event('focus'));
+  await until(async () => Boolean((await readAll('tasks'))[0]?.reminderShownAt), 'Reminder was not checked when app regained focus');
+  assert.equal(FakeNotification.sent.length, 1);
+  assert.equal(FakeNotification.sent[0].title, 'تذكير من فكرتي');
+
+  dom.window.dispatchEvent(new dom.window.Event('focus'));
+  dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+  await wait(60);
+  assert.equal(FakeNotification.sent.length, 1, 'A reminder should not be shown twice after it is marked as shown');
+});
+
 test('backup validation rejects duplicate IDs and restore replaces all stores atomically', async t => {
   const dom = launchApp();
   t.after(() => dom.window.close());
