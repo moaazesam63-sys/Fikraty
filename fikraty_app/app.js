@@ -64,7 +64,63 @@ function deleteRecord(name, id) {
 }
 const getAllIdeas = () => getAll('ideas');
 const saveIdea = idea => putRecord('ideas', idea);
-const deleteIdea = id => deleteRecord('ideas', id);
+function deleteIdea(id) {
+  return new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = db.transaction(['ideas', 'projects', 'tasks'], 'readwrite');
+      const ideasStore = transaction.objectStore('ideas');
+      const projectsStore = transaction.objectStore('projects');
+      const tasksStore = transaction.objectStore('tasks');
+      const projectsRequest = projectsStore.getAll();
+      const tasksRequest = tasksStore.getAll();
+      let projectsReady = false;
+      let tasksReady = false;
+
+      const unlinkReferences = () => {
+        if (!projectsReady || !tasksReady) return;
+
+        projectsRequest.result.forEach(project => {
+          const linkedIds = Array.isArray(project.ideaIds)
+            ? project.ideaIds
+            : (project.ideaId ? [project.ideaId] : []);
+          if (!linkedIds.includes(id)) return;
+          const remainingIds = linkedIds.filter(ideaId => ideaId !== id);
+          projectsStore.put({
+            ...project,
+            ideaIds: remainingIds,
+            ideaId: remainingIds[0] || '',
+            updatedAt: Date.now()
+          });
+        });
+
+        tasksRequest.result.forEach(task => {
+          if (task.ideaId === id) {
+            tasksStore.put({...task, ideaId: '', updatedAt: Date.now()});
+          }
+        });
+
+        ideasStore.delete(id);
+      };
+
+      projectsRequest.onsuccess = () => {
+        projectsReady = true;
+        unlinkReferences();
+      };
+      tasksRequest.onsuccess = () => {
+        tasksReady = true;
+        unlinkReferences();
+      };
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('تم إلغاء عملية حذف الفكرة.'));
+    transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء حذف الفكرة.'));
+  });
+}
 const getAllProjects = () => getAll('projects');
 const getAllTasks = () => getAll('tasks');
 const saveProject = project => putRecord('projects', project);
