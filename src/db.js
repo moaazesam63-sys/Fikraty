@@ -3,7 +3,30 @@ function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open
 async function run(name,mode,fn){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(name,mode);let req;try{req=fn(tx.objectStore(name));}catch(e){db.close();reject(e);return;}tx.oncomplete=()=>{resolve(req?.result);db.close();};tx.onerror=()=>{reject(tx.error);db.close();};tx.onabort=()=>{reject(tx.error||new Error("تم إلغاء العملية"));db.close();};});}
 export const listIdeas=()=>run("ideas","readonly",s=>s.getAll());
 export const saveIdea=x=>run("ideas","readwrite",s=>s.put(x));
-export const removeIdea=id=>run("ideas","readwrite",s=>s.delete(id));
+export async function removeIdea(id){
+  const db=await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(["ideas","projects","tasks"],"readwrite");
+    const ideas=tx.objectStore("ideas"),projects=tx.objectStore("projects"),tasks=tx.objectStore("tasks");
+    const projectReq=projects.getAll(),taskReq=tasks.getAll();
+    let completed=0;
+    const finish=()=>{
+      if(++completed!==2)return;
+      const now=Date.now();
+      for(const project of projectReq.result){
+        if(project.ideaIds?.includes(id))projects.put({...project,ideaIds:project.ideaIds.filter(x=>x!==id),updatedAt:now});
+      }
+      for(const task of taskReq.result){
+        if(task.ideaId===id)tasks.put({...task,ideaId:"",updatedAt:now});
+      }
+      ideas.delete(id);
+    };
+    projectReq.onsuccess=finish;taskReq.onsuccess=finish;
+    tx.oncomplete=()=>{db.close();resolve();};
+    tx.onerror=()=>{db.close();reject(tx.error);};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error("تم إلغاء حذف الفكرة"));};
+  });
+}
 export const listProjects=()=>run("projects","readonly",s=>s.getAll());
 export const saveProject=x=>run("projects","readwrite",s=>s.put(x));
 export const removeProject=id=>run("projects","readwrite",s=>s.delete(id));
