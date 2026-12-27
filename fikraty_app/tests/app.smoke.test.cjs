@@ -233,6 +233,8 @@ test('voice input appends final Arabic transcription without replacing existing 
 
 
 test('weekly report reflects ideas, projects, new tasks, and completed tasks', async t => {
+  const reset = indexedDB.deleteDatabase('fikraty-local');
+  await new Promise((resolve, reject) => { reset.onsuccess = resolve; reset.onerror = () => reject(reset.error); reset.onblocked = () => reject(new Error('Database reset was blocked by an open test connection')); });
   const dom = launchApp();
   t.after(() => dom.window.close());
   const doc = dom.window.document;
