@@ -2,6 +2,7 @@ const DB_NAME = 'fikraty-local';
 const DB_VERSION = 3;
 let db;
 let toastTimer;
+let reminderCheckPromise = null;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -329,13 +330,28 @@ async function renderCalendar() {
   document.getElementById('upcoming-list').innerHTML=upcoming.length?upcoming.map(card).join(''):'<div class="empty-state">لا توجد مواعيد خلال الثلاثين يومًا القادمة.</div>';
   document.getElementById('reminders-list').innerHTML=reminders.length?reminders.map(card).join(''):'<div class="empty-state">لم تحدد تذكيرات بعد.</div>';
 }
-async function checkReminders() {
-  const tasks = (await getAllTasks()).filter(t=>t.status!=='done' && t.reminderAt && !t.reminderShownAt && new Date(t.reminderAt).getTime() <= Date.now());
-  for (const task of tasks) {
-    if ('Notification' in window && Notification.permission === 'granted') new Notification('تذكير من فكرتي', {body:task.title});
-    else showToast(`موعد تذكير: ${task.title}`);
-    await saveTask({...task, reminderShownAt:Date.now(), updatedAt:Date.now()});
-  }
+function checkReminders() {
+  if (reminderCheckPromise) return reminderCheckPromise;
+  reminderCheckPromise = (async () => {
+    const tasks = (await getAllTasks()).filter(t=>t.status!=='done' && t.reminderAt && !t.reminderShownAt && new Date(t.reminderAt).getTime() <= Date.now());
+    for (const task of tasks) {
+      let notified = false;
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('تذكير من فكرتي', {body:task.title});
+          notified = true;
+        } catch {
+          showToast(`موعد تذكير: ${task.title}`);
+          notified = true;
+        }
+      } else {
+        showToast(`موعد تذكير: ${task.title}`);
+        notified = true;
+      }
+      if (notified) await saveTask({...task, reminderShownAt:Date.now(), updatedAt:Date.now()});
+    }
+  })().finally(() => { reminderCheckPromise = null; });
+  return reminderCheckPromise;
 }
 function weekRange(now = new Date()) {
   const start = new Date(now);
@@ -797,8 +813,14 @@ async function init() {
     } catch (error) { status.textContent = error.message || 'تعذرت استعادة النسخة الاحتياطية.'; }
   });
 
+  const resumeReminderCheck = () => checkReminders().catch(() => showToast('تعذر التحقق من التذكيرات.'));
   await checkReminders();
-  setInterval(() => checkReminders().catch(()=>{}), 60000);
+  setInterval(resumeReminderCheck, 60000);
+  window.addEventListener('focus', resumeReminderCheck);
+  window.addEventListener('pageshow', resumeReminderCheck);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) resumeReminderCheck();
+  });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => showToast('تعذر تفعيل وضع العمل دون إنترنت في هذا المتصفح.'));
   window.dispatchEvent(new Event('fikraty:ready'));
 }
