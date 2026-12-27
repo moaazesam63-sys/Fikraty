@@ -59,6 +59,7 @@ function launchApp() {
   dom.window.confirm = () => true;
   dom.window.scrollTo = () => {};
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.__fikratyReady = new Promise(resolve => dom.window.addEventListener('fikraty:ready', resolve, { once: true }));
   dom.window.eval(appSource);
   return dom;
 }
@@ -67,7 +68,8 @@ test('core ideas, links, projects, tasks, and reload persistence', async t => {
   const dom = launchApp();
   t.after(() => dom.window.close());
   const doc = dom.window.document;
-  await until(() => doc.getElementById('ideas-count').textContent === '0', 'App did not initialize');
+  await dom.window.__fikratyReady;
+  assert.equal(doc.getElementById('ideas-count').textContent, '0', 'App did not initialize');
 
   // Create two ideas, then make their relationship reciprocal through the edit form.
   setValue(dom, 'idea-title', 'فكرة أولى');
@@ -147,6 +149,7 @@ test('core ideas, links, projects, tasks, and reload persistence', async t => {
   // A fresh app instance must render the same local records after reload.
   const reloaded = launchApp();
   t.after(() => reloaded.window.close());
+  await reloaded.window.__fikratyReady;
   await until(() => reloaded.window.document.querySelectorAll('#all-ideas .idea-card').length === 1, 'Ideas did not survive reload');
   await until(() => reloaded.window.document.querySelectorAll('#tasks-list .task-card').length === 1, 'Tasks did not survive reload');
 });
