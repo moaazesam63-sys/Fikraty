@@ -1,3 +1,4 @@
+import {unlinkIdeaReferences} from "./relations.js";
 const DB_NAME="fikraty-local", VERSION=3;
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,VERSION);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("ideas")){const s=db.createObjectStore("ideas",{keyPath:"id"});s.createIndex("updatedAt","updatedAt");s.createIndex("favorite","favorite");}for(const name of ["projects","tasks"])if(!db.objectStoreNames.contains(name)){const s=db.createObjectStore(name,{keyPath:"id"});s.createIndex("updatedAt","updatedAt");}if(!db.objectStoreNames.contains("meta"))db.createObjectStore("meta",{keyPath:"key"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function run(name,mode,fn){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(name,mode);let req;try{req=fn(tx.objectStore(name));}catch(e){db.close();reject(e);return;}tx.oncomplete=()=>{resolve(req?.result);db.close();};tx.onerror=()=>{reject(tx.error);db.close();};tx.onabort=()=>{reject(tx.error||new Error("تم إلغاء العملية"));db.close();};});}
@@ -12,13 +13,9 @@ export async function removeIdea(id){
     let completed=0;
     const finish=()=>{
       if(++completed!==2)return;
-      const now=Date.now();
-      for(const project of projectReq.result){
-        if(project.ideaIds?.includes(id))projects.put({...project,ideaIds:project.ideaIds.filter(x=>x!==id),updatedAt:now});
-      }
-      for(const task of taskReq.result){
-        if(task.ideaId===id)tasks.put({...task,ideaId:"",updatedAt:now});
-      }
+      const linked=unlinkIdeaReferences(projectReq.result,taskReq.result,id);
+      linked.projects.forEach((project,index)=>{if(project!==projectReq.result[index])projects.put(project);});
+      linked.tasks.forEach((task,index)=>{if(task!==taskReq.result[index])tasks.put(task);});
       ideas.delete(id);
     };
     projectReq.onsuccess=finish;taskReq.onsuccess=finish;
