@@ -176,7 +176,37 @@ async function checkReminders() {
     await saveTask({...task, reminderShownAt:Date.now(), updatedAt:Date.now()});
   }
 }
-async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar()]); }
+function weekRange(now = new Date()) {
+  const start = new Date(now);
+  start.setHours(0,0,0,0);
+  const day = (start.getDay() + 6) % 7;
+  start.setDate(start.getDate() - day);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return {start, end};
+}
+async function renderReports() {
+  const [ideas, projects, tasks] = await Promise.all([getAllIdeas(), getAllProjects(), getAllTasks()]);
+  const {start, end} = weekRange();
+  const inWeek = value => Number.isFinite(Number(value)) && Number(value) >= start.getTime() && Number(value) < end.getTime();
+  const newIdeas = ideas.filter(item => inWeek(item.createdAt));
+  const newProjects = projects.filter(item => inWeek(item.createdAt));
+  const newTasks = tasks.filter(item => inWeek(item.createdAt));
+  const completedTasks = tasks.filter(item => inWeek(item.completedAt));
+  const dateFormat = new Intl.DateTimeFormat('ar-EG', {day:'numeric', month:'short'});
+  const rangeLabel = `${dateFormat.format(start)} – ${dateFormat.format(new Date(end.getTime()-1))}`;
+  const metrics = [
+    ['أفكار جديدة', newIdeas.length, '✧'],
+    ['مشروعات جديدة', newProjects.length, '▣'],
+    ['مهام أُضيفت', newTasks.length, '＋'],
+    ['مهام أُنجزت', completedTasks.length, '✓']
+  ];
+  document.getElementById('reports-content').innerHTML =
+    `<div class="report-period">الأسبوع الحالي: <b>${rangeLabel}</b></div>
+    <div class="report-grid">${metrics.map(([label,count,icon]) => `<article class="report-card"><span aria-hidden="true">${icon}</span><div><small>${label}</small><strong>${count}</strong></div></article>`).join('')}</div>
+    <div class="report-note">يعرض التقرير البيانات المحفوظة على هذا الجهاز فقط. بدأ تسجيل تاريخ إنجاز المهام من هذا التحديث؛ لذلك لا تُحتسب المهام القديمة المكتملة التي لا تملك تاريخ إنجاز مسجلًا.</div>`;
+}
+async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar(), renderReports()]); }
 function navigate(view) {
   document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
@@ -229,7 +259,7 @@ async function init() {
     if (toggleTaskButton) {
       const task = (await getAllTasks()).find(item => item.id === toggleTaskButton.dataset.toggleTask);
       if (!task) return;
-      try { await saveTask({...task,status:task.status==='done'?'open':'done',updatedAt:Date.now()}); await renderAll(); showToast(task.status==='done'?'تمت إعادة فتح المهمة.':'أحسنت، تم إكمال المهمة.'); } catch { showToast('تعذر تحديث حالة المهمة.'); }
+      try { const now = Date.now(); const reopening = task.status === 'done'; await saveTask({...task,status:reopening?'open':'done',completedAt:reopening ? null : now,updatedAt:now}); await renderAll(); showToast(reopening?'تمت إعادة فتح المهمة.':'أحسنت، تم إكمال المهمة.'); } catch { showToast('تعذر تحديث حالة المهمة.'); }
     }
   });
   document.getElementById('welcome-add').addEventListener('click', () => { document.getElementById('idea-title').focus(); document.getElementById('idea-form').scrollIntoView({behavior:'smooth',block:'center'}); });
