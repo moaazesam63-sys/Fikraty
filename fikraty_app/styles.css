@@ -15,3 +15,7 @@
 
 /* التقارير الأسبوعية */
 .report-period{margin:0 0 14px;color:var(--muted);font-size:12px}.report-period b{color:var(--ink)}.report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.report-card{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;box-shadow:var(--shadow)}.report-card>span{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#e7f1ef;color:var(--teal);font-size:21px}.report-card small{display:block;color:var(--muted);font-size:11px}.report-card strong{font-size:24px}.report-note{margin-top:14px;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:11px;line-height:1.8}@media(max-width:900px){.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:390px){.report-card{padding:12px;gap:8px}.report-card>span{width:34px;height:34px}.report-card strong{font-size:21px}}
+
+
+/* الإدخال الصوتي للأفكار */
+.voice-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 5px}.voice-btn{border:1px solid #d7e4e3;background:#edf4f2;color:var(--teal);border-radius:10px;padding:9px 13px;font:700 12px 'Cairo',Tahoma,sans-serif;cursor:pointer}.voice-btn[aria-pressed="true"]{background:#f8eee7;border-color:#e9d4c0;color:#895d35}.voice-btn:disabled{opacity:.55;cursor:not-allowed}.voice-controls small{flex:1;min-width:160px;color:var(--muted);font-size:10px;line-height:1.7}
