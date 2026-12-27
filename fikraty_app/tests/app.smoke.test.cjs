@@ -174,7 +174,7 @@ test('offline shell manifest and precache assets are consistent', () => {
   assert.ok(precacheFiles.includes('./app.js'));
   assert.ok(precacheFiles.includes('./manifest.webmanifest'));
   for (const file of precacheFiles) {
-    const localPath = path.resolve(root, file.replace(/^\\.\\//, ''));
+    const localPath = path.resolve(root, file.startsWith('./') ? file.slice(2) : file);
     assert.ok(fs.existsSync(localPath), `Precache asset is missing: ${file}`);
   }
 });
