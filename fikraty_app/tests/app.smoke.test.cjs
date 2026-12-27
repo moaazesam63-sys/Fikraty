@@ -272,6 +272,9 @@ test('encrypted backup round-trips and rejects an incorrect passphrase', async t
   const dom = launchApp();
   t.after(() => dom.window.close());
   Object.defineProperty(dom.window.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
+  const { TextEncoder, TextDecoder } = require('node:util');
+  dom.window.TextEncoder = TextEncoder;
+  dom.window.TextDecoder = TextDecoder;
   await dom.window.__fikratyReady;
   const payload = {format:'fikraty-backup',version:1,exportedAt:new Date().toISOString(),data:{
     ideas:[{id:'idea-1',title:'فكرة'}],projects:[{id:'project-1',title:'مشروع'}],tasks:[{id:'task-1',title:'مهمة'}]
