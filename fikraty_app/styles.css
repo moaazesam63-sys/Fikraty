@@ -27,3 +27,6 @@
 
 /* روابط الأفكار والمشروعات والمهام */
 .quick-form select[multiple]{min-height:112px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:#fbfcfc;color:var(--ink);font:13px 'Cairo',Tahoma,sans-serif}.quick-form select[multiple] option{padding:5px 7px;border-radius:6px}.field-hint{color:var(--muted);font-size:10px;line-height:1.7;margin-top:-3px}
+
+/* النسخ الاحتياطي المشفر */
+.backup-panel{display:grid;gap:11px;max-width:760px}.backup-panel>label{font-size:12px;font-weight:700;color:#526273}.backup-panel input{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fbfcfc;color:var(--ink);font:13px 'Cairo',Tahoma,sans-serif}.backup-panel input:focus{outline:2px solid #497d8333;border-color:var(--teal)}.backup-description,.backup-status{font-size:11px;line-height:1.9;color:var(--muted);margin:0}.backup-secondary{justify-self:start;border:1px solid #dce5e8;border-radius:10px;padding:10px 16px;background:#edf4f2;color:var(--teal);font:700 12px 'Cairo',Tahoma,sans-serif;cursor:pointer}.backup-divider{height:1px;background:var(--line);margin:7px 0}.sync-notice{margin-top:16px;min-height:150px}.sync-notice p{line-height:1.9}
