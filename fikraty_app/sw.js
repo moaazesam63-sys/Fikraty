@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fikraty-shell-v5';
+const CACHE_NAME = 'fikraty-shell-v6';
 const CACHE_PREFIX = 'fikraty-shell-';
 const APP_FILES = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest'];
 
