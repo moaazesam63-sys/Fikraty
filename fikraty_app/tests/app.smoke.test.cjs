@@ -257,7 +257,10 @@ test('weekly report reflects ideas, projects, new tasks, and completed tasks', a
   await until(async () => (await readAll('tasks'))[0]?.status === 'done', 'Task completion was not saved');
 
   click(dom, '[data-view="reports"]');
-  await until(() => doc.querySelectorAll('#reports-content .report-card').length === 4, 'Weekly report did not render');
+  await until(() => {
+    const values = Array.from(doc.querySelectorAll('#reports-content .report-card strong')).map(node => node.textContent);
+    return values.length === 4 && values.every(value => value === '1');
+  }, 'Weekly report did not reflect all four saved records');
   const values = Array.from(doc.querySelectorAll('#reports-content .report-card strong')).map(node => node.textContent);
   assert.deepEqual(values, ['1', '1', '1', '1']);
   assert.match(doc.getElementById('reports-content').textContent, /الأسبوع الحالي/);
