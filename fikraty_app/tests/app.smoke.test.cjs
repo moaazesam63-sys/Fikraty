@@ -164,9 +164,9 @@ test('offline shell manifest and precache assets are consistent', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const cacheName = sw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
   assert.ok(cacheName, 'Service worker cache version is declared');
-  assert.match(cacheName, /^fikraty-shell-v\\d+$/);
+  assert.match(cacheName, /^fikraty-shell-v\d+$/);
 
-  const precacheMatch = sw.match(/const APP_FILES = \\[(.*?)\\];/s);
+  const precacheMatch = sw.match(/const APP_FILES = \[(.*?)\];/s);
   assert.ok(precacheMatch, 'Service worker precache list is declared');
   const precacheFiles = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.ok(precacheFiles.includes('./index.html'));
