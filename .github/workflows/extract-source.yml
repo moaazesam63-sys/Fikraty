@@ -1,0 +1,46 @@
+name: Extract Fikraty source
+on:
+  push:
+    branches:
+      - work/continue-development
+    paths:
+      - fikraty_app_v0_4.zip
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: work/continue-development
+          persist-credentials: true
+      - name: Extract project archive
+        run: |
+          test -f fikraty_app_v0_4.zip
+          mkdir -p extracted_source
+          unzip -o fikraty_app_v0_4.zip -d extracted_source
+          find extracted_source -maxdepth 3 -type f | head -200
+      - name: Commit extracted source
+        run: |
+          rm fikraty_app_v0_4.zip
+          shopt -s dotglob
+          if [ -d extracted_source ] && [ "$(find extracted_source -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]; then
+            first="$(find extracted_source -mindepth 1 -maxdepth 1 -type d | head -1)"
+            if [ -n "$first" ]; then
+              cp -a "$first"/. .
+              rm -rf extracted_source
+            fi
+          else
+            cp -a extracted_source/. .
+            rm -rf extracted_source
+          fi
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Extract Fikraty source archive"
+            git push origin HEAD:work/continue-development
+          fi
