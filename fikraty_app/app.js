@@ -653,5 +653,6 @@ async function init() {
   await checkReminders();
   setInterval(() => checkReminders().catch(()=>{}), 60000);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => showToast('تعذر تفعيل وضع العمل دون إنترنت في هذا المتصفح.'));
+  window.dispatchEvent(new Event('fikraty:ready'));
 }
 window.addEventListener('DOMContentLoaded', init);
