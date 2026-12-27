@@ -214,6 +214,69 @@ function navigate(view) {
   document.getElementById('page-title').textContent = titles[view] || 'فكرتي';
   window.scrollTo({top:0,behavior:'smooth'});
 }
+let voiceRecognition = null;
+let voiceActive = false;
+function setupVoiceInput() {
+  const button = document.getElementById('voice-idea-btn');
+  const status = document.getElementById('voice-status');
+  const notes = document.getElementById('idea-notes');
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    button.disabled = true;
+    button.textContent = 'الإدخال الصوتي غير مدعوم';
+    status.textContent = 'يمكنك استخدام الكتابة؛ هذا المتصفح لا يوفر التعرف على الكلام.';
+    return;
+  }
+  voiceRecognition = new Recognition();
+  voiceRecognition.lang = 'ar-EG';
+  voiceRecognition.continuous = false;
+  voiceRecognition.interimResults = false;
+  voiceRecognition.maxAlternatives = 1;
+  voiceRecognition.onstart = () => {
+    voiceActive = true;
+    button.textContent = 'إيقاف التسجيل';
+    button.setAttribute('aria-pressed', 'true');
+    status.textContent = 'جارٍ الاستماع... تحدث بوضوح ثم انتظر ظهور النص.';
+  };
+  voiceRecognition.onresult = event => {
+    const transcript = Array.from(event.results).slice(event.resultIndex)
+      .filter(result => result.isFinal)
+      .map(result => result[0].transcript.trim())
+      .filter(Boolean).join(' ');
+    if (!transcript) return;
+    notes.value = [notes.value.trim(), transcript].filter(Boolean).join(notes.value.trim() ? '\\n' : '');
+    notes.dispatchEvent(new Event('input', {bubbles:true}));
+    status.textContent = 'أُضيف النص إلى التفاصيل. راجعه وعدّله قبل حفظ الفكرة.';
+  };
+  voiceRecognition.onerror = event => {
+    const messages = {
+      'not-allowed':'لم يُسمح باستخدام الميكروفون. يمكنك متابعة الكتابة.',
+      'service-not-allowed':'خدمة التعرف على الكلام غير متاحة. يمكنك متابعة الكتابة.',
+      'no-speech':'لم نلتقط كلامًا. حاول مرة أخرى أو اكتب الفكرة.',
+      'audio-capture':'تعذر الوصول إلى الميكروفون.',
+      'network':'تعذر الاتصال بخدمة التعرف على الكلام.'
+    };
+    status.textContent = messages[event.error] || 'تعذر إكمال الإدخال الصوتي. يمكنك متابعة الكتابة.';
+  };
+  voiceRecognition.onend = () => {
+    voiceActive = false;
+    button.textContent = '🎙 إدخال صوتي';
+    button.setAttribute('aria-pressed', 'false');
+  };
+  button.addEventListener('click', () => {
+    if (voiceActive) {
+      voiceRecognition.stop();
+      status.textContent = 'جارٍ إنهاء التسجيل...';
+      return;
+    }
+    try {
+      status.textContent = 'يُرجى السماح للمتصفح باستخدام الميكروفون عند الطلب.';
+      voiceRecognition.start();
+    } catch {
+      status.textContent = 'تعذر بدء التسجيل. انتظر لحظة ثم حاول مرة أخرى.';
+    }
+  });
+}
 async function init() {
   try { await openDatabase(); await renderAll(); }
   catch (error) { showToast(error.message || 'تعذر فتح مساحة الحفظ المحلية.'); }
@@ -262,6 +325,7 @@ async function init() {
       try { const now = Date.now(); const reopening = task.status === 'done'; await saveTask({...task,status:reopening?'open':'done',completedAt:reopening ? null : now,updatedAt:now}); await renderAll(); showToast(reopening?'تمت إعادة فتح المهمة.':'أحسنت، تم إكمال المهمة.'); } catch { showToast('تعذر تحديث حالة المهمة.'); }
     }
   });
+  setupVoiceInput();
   document.getElementById('welcome-add').addEventListener('click', () => { document.getElementById('idea-title').focus(); document.getElementById('idea-form').scrollIntoView({behavior:'smooth',block:'center'}); });
   document.getElementById('idea-search').addEventListener('input', renderIdeas);
   document.getElementById('all-ideas').addEventListener('click', () => {});
