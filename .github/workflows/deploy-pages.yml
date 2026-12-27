@@ -1,0 +1,43 @@
+name: Deploy Fikraty to GitHub Pages
+
+on:
+  push:
+    branches:
+      - work/continue-development
+    paths:
+      - 'fikraty_app/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tested development branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: work/continue-development
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload app files
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: fikraty_app
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
