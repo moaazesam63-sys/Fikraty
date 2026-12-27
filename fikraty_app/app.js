@@ -443,6 +443,8 @@ function setupVoiceInput() {
 const BACKUP_FORMAT = 'fikraty-encrypted-backup';
 const BACKUP_ITERATIONS = 310000;
 const BACKUP_MAX_BYTES = 25 * 1024 * 1024;
+const BACKUP_MAX_CIPHER_BYTES = BACKUP_MAX_BYTES + 16;
+const BACKUP_MAX_FILE_BYTES = Math.ceil(BACKUP_MAX_CIPHER_BYTES * 4 / 3) + 2048;
 function bytesToBase64(bytes) {
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -506,7 +508,7 @@ async function decryptBackupData(envelope, password) {
   const salt = base64ToBytes(envelope.salt);
   const iv = base64ToBytes(envelope.iv);
   const ciphertext = base64ToBytes(envelope.ciphertext);
-  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length > BACKUP_MAX_BYTES || ciphertext.length < 16) {
+  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length > BACKUP_MAX_CIPHER_BYTES || ciphertext.length < 16) {
     throw new Error('ملف النسخة الاحتياطية تالف أو غير مكتمل.');
   }
   const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
@@ -541,7 +543,7 @@ async function restoreBackupData(payload) {
     transaction.onerror = () => reject(transaction.error || new Error('حدث خطأ أثناء استعادة النسخة.'));
   });
 }
-window.FikratyBackup = {encryptBackupData, decryptBackupData, validateBackupPayload, restoreBackupData, createBackupPayload};
+window.FikratyBackup = {encryptBackupData, decryptBackupData, validateBackupPayload, restoreBackupData, createBackupPayload, limits:{maxPlainBytes:BACKUP_MAX_BYTES,maxCipherBytes:BACKUP_MAX_CIPHER_BYTES,maxFileBytes:BACKUP_MAX_FILE_BYTES}};
 
 async function init() {
   try { await openDatabase(); await renderAll(); }
@@ -781,7 +783,7 @@ async function init() {
     try {
       if (!db) throw new Error('مساحة الحفظ غير متاحة حاليًا.');
       if (!file) throw new Error('اختر ملف النسخة الاحتياطية أولًا.');
-      if (file.size > BACKUP_MAX_BYTES) throw new Error('حجم الملف أكبر من الحد المسموح.');
+      if (file.size > BACKUP_MAX_FILE_BYTES) throw new Error('حجم الملف أكبر من الحد المسموح.');
       const envelope = JSON.parse(await file.text());
       const payload = await decryptBackupData(envelope, password);
       const counts = ['ideas','projects','tasks'].map(name => payload.data[name].length);
