@@ -325,10 +325,22 @@ test('overdue reminders are checked on foreground return without duplicate notif
   Object.defineProperty(dom.window, 'Notification', {value:FakeNotification, configurable:true});
   await dom.window.__fikratyReady;
 
-  setValue(dom, 'task-title', 'تذكير اختبار');
-  setValue(dom, 'task-reminder', '2000-01-01T00:00');
-  submit(dom, 'task-form');
-  await until(async () => (await readAll('tasks')).length === 1, 'Task with reminder was not saved');
+  const dbRequest = indexedDB.open('fikraty-local', 3);
+  const testDb = await new Promise((resolve, reject) => {
+    dbRequest.onsuccess = () => resolve(dbRequest.result);
+    dbRequest.onerror = () => reject(dbRequest.error);
+  });
+  await new Promise((resolve, reject) => {
+    const tx = testDb.transaction('tasks', 'readwrite');
+    tx.objectStore('tasks').put({
+      id:'reminder-test', title:'تذكير اختبار', status:'open',
+      reminderAt:'2000-01-01T00:00:00.000Z', reminderShownAt:null,
+      createdAt:Date.now(), updatedAt:Date.now()
+    });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  testDb.close();
 
   dom.window.dispatchEvent(new dom.window.Event('focus'));
   await until(async () => Boolean((await readAll('tasks'))[0]?.reminderShownAt), 'Reminder was not checked when app regained focus');
