@@ -388,6 +388,7 @@ test('idea categories and favorites are saved and filter the ideas list', async 
   assert.equal(saved.category, 'عمل');
   assert.equal(saved.favorite, false);
 
+  await until(() => Boolean(dom.window.document.querySelector('[data-action="favorite"][data-id="' + saved.id + '"]')), 'Favorite action should appear on the idea card');
   const favoriteButton = dom.window.document.querySelector('[data-action="favorite"][data-id="' + saved.id + '"]');
   assert.ok(favoriteButton, 'Favorite action should appear on the idea card');
   favoriteButton.click();
