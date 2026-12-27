@@ -220,7 +220,7 @@ test('voice input appends final Arabic transcription without replacing existing 
   const finalResult = [{ transcript: 'فكرة أريد تسجيلها' }];
   finalResult.isFinal = true;
   recognition.onresult({ resultIndex: 0, results: [finalResult] });
-  assert.equal(notes.value, 'ملاحظات مكتوبة\\nفكرة أريد تسجيلها');
+  assert.equal(notes.value, 'ملاحظات مكتوبة\nفكرة أريد تسجيلها');
   assert.match(status.textContent, /أُضيف النص/);
 
   recognition.onerror({ error: 'network' });
