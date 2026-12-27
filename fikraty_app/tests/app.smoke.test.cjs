@@ -292,6 +292,8 @@ test('encrypted backup round-trips and rejects an incorrect passphrase', async t
 test('encrypted backup limits account for ciphertext and Base64 file expansion', async t => {
   const dom = launchApp();
   t.after(() => dom.window.close());
+  const { TextEncoder } = require('node:util');
+  dom.window.TextEncoder = TextEncoder;
   await dom.window.__fikratyReady;
   const limits = dom.window.FikratyBackup.limits;
   assert.equal(limits.maxCipherBytes, limits.maxPlainBytes + 16);
@@ -311,6 +313,7 @@ test('mobile navigation includes weekly reports', async t => {
   reportsButton.click();
   assert.ok(dom.window.document.getElementById('view-reports').classList.contains('active'));
   assert.ok(reportsButton.classList.contains('active'));
+  await until(() => dom.window.document.getElementById('reports-content').textContent.includes('الأسبوع الحالي'), 'Weekly report did not finish rendering on mobile');
 });
 
 test('backup validation rejects duplicate IDs and restore replaces all stores atomically', async t => {
