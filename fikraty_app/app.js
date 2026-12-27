@@ -223,7 +223,13 @@ async function renderIdeas() {
     selected.forEach(id => { const option = Array.from(relatedSelect.options).find(item => item.value === id); if (option) option.selected = true; });
   }
   const query = (document.getElementById('idea-search')?.value || '').trim().toLocaleLowerCase('ar');
-  const filtered = ideas.filter(idea => `${idea.title} ${idea.notes || ''}`.toLocaleLowerCase('ar').includes(query));
+  const category = document.getElementById('idea-category-filter')?.value || 'all';
+  const favoritesOnly = Boolean(document.getElementById('idea-favorites-only')?.checked);
+  const filtered = ideas.filter(idea => {
+    const matchesQuery = `${idea.title} ${idea.notes || ''} ${idea.category || 'عام'}`.toLocaleLowerCase('ar').includes(query);
+    const matchesCategory = category === 'all' || (idea.category || 'عام') === category;
+    return matchesQuery && matchesCategory && (!favoritesOnly || idea.favorite === true);
+  });
   document.getElementById('ideas-count').textContent = ideas.length;
   const recent = document.getElementById('recent-ideas');
   const all = document.getElementById('all-ideas');
@@ -241,7 +247,7 @@ async function renderIdeas() {
   document.getElementById('search-count').textContent = query ? `${filtered.length} نتيجة` : `${ideas.length} فكرة`;
   all.innerHTML = filtered.length ? filtered.map(idea => {
     const relatedTitles = (Array.isArray(idea.relatedIds) ? idea.relatedIds : []).map(id => ideas.find(item => item.id === id)?.title).filter(Boolean);
-    return `<article class="idea-card" data-idea-id="${escapeHtml(idea.id)}"><div class="idea-card-head"><b>${escapeHtml(idea.title)}</b><small>أضيفت في ${formatDate(idea.createdAt)}</small></div>${idea.notes ? `<p>${escapeHtml(idea.notes)}</p>` : '<p>لا توجد تفاصيل إضافية بعد.</p>'}${relatedTitles.length ? `<small class="related-ideas">أفكار مرتبطة: ${relatedTitles.map(escapeHtml).join('، ')}</small>` : ''}<div class="idea-actions"><button type="button" data-action="edit" data-id="${escapeHtml(idea.id)}">تعديل</button><button type="button" class="danger" data-action="delete" data-id="${escapeHtml(idea.id)}">حذف</button></div></article>`;
+    return `<article class="idea-card" data-idea-id="${escapeHtml(idea.id)}"><div class="idea-card-head"><b>${escapeHtml(idea.title)}</b><small>أضيفت في ${formatDate(idea.createdAt)}</small></div><div class="idea-badges"><span class="idea-category">${escapeHtml(idea.category || 'عام')}</span>${idea.favorite ? '<span class="idea-favorite-label">★ مفضلة</span>' : ''}</div>${idea.notes ? `<p>${escapeHtml(idea.notes)}</p>` : '<p>لا توجد تفاصيل إضافية بعد.</p>'}${relatedTitles.length ? `<small class="related-ideas">أفكار مرتبطة: ${relatedTitles.map(escapeHtml).join('، ')}</small>` : ''}<div class="idea-actions"><button type="button" data-action="favorite" data-id="${escapeHtml(idea.id)}" aria-pressed="${idea.favorite === true}">${idea.favorite ? '★ إزالة من المفضلة' : '☆ أضف للمفضلة'}</button><button type="button" data-action="edit" data-id="${escapeHtml(idea.id)}">تعديل</button><button type="button" class="danger" data-action="delete" data-id="${escapeHtml(idea.id)}">حذف</button></div></article>`;
   }).join('') : '<div class="empty-state">لا توجد أفكار تطابق البحث.</div>';
 }
 function resetIdeaForm() {
@@ -577,10 +583,14 @@ async function init() {
         if (relatedSelect) Array.from(relatedSelect.options).forEach(option => { option.selected = (Array.isArray(idea.relatedIds) ? idea.relatedIds : []).includes(option.value); });
         document.getElementById('idea-title').value = idea.title;
         document.getElementById('idea-notes').value = idea.notes || '';
+        document.getElementById('idea-category').value = idea.category || 'عام';
         document.getElementById('save-idea-btn').textContent = 'حفظ التعديلات';
         document.getElementById('cancel-edit').hidden = false;
         document.getElementById('form-hint').textContent = 'تعديل نسخة الفكرة المحفوظة على الجهاز';
         navigate('home'); document.getElementById('idea-form').scrollIntoView({behavior:'smooth',block:'center'}); document.getElementById('idea-title').focus();
+      } else if (ideaAction.dataset.action === 'favorite') {
+        try { await saveIdea({...idea, favorite:idea.favorite !== true, updatedAt:Date.now()}); await renderAll(); showToast(idea.favorite ? 'أُزيلت الفكرة من المفضلة.' : 'أُضيفت الفكرة إلى المفضلة.'); }
+        catch { showToast('تعذر تحديث المفضلة.'); }
       } else if (ideaAction.dataset.action === 'delete' && window.confirm(`هل تريد حذف الفكرة «${idea.title}»؟`)) {
         try { await deleteIdea(idea.id); await renderAll(); showToast('تم حذف الفكرة من هذا الجهاز.'); } catch { showToast('تعذر حذف الفكرة.'); }
       }
@@ -659,6 +669,8 @@ async function init() {
   setupVoiceInput();
   document.getElementById('welcome-add').addEventListener('click', () => { document.getElementById('idea-title').focus(); document.getElementById('idea-form').scrollIntoView({behavior:'smooth',block:'center'}); });
   document.getElementById('idea-search').addEventListener('input', renderIdeas);
+  document.getElementById('idea-category-filter').addEventListener('change', renderIdeas);
+  document.getElementById('idea-favorites-only').addEventListener('change', renderIdeas);
   document.getElementById('all-ideas').addEventListener('click', () => {});
   document.getElementById('cancel-edit').addEventListener('click', resetIdeaForm);
   document.getElementById('quick-capture-form').addEventListener('submit', async event => {
@@ -683,7 +695,7 @@ async function init() {
   });
   document.getElementById('idea-form').addEventListener('submit', async event => {
     event.preventDefault(); if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
-    const title = document.getElementById('idea-title').value.trim(); const notes = document.getElementById('idea-notes').value.trim(); const existingId = document.getElementById('idea-id').value;
+    const title = document.getElementById('idea-title').value.trim(); const notes = document.getElementById('idea-notes').value.trim(); const category = document.getElementById('idea-category').value || 'عام'; const existingId = document.getElementById('idea-id').value;
     if (!title) return;
     try {
       const ideas = await getAllIdeas();
@@ -692,7 +704,7 @@ async function init() {
       const relatedSelect = document.getElementById('idea-related');
       const relatedIds = relatedSelect ? Array.from(relatedSelect.selectedOptions).map(option => option.value).filter(id => id !== existingId) : [];
       const now = Date.now();
-      await saveIdea({...(previous || {}),id:previous?.id || newId(),title,notes,relatedIds,createdAt:previous?.createdAt || now,updatedAt:now,syncState:previous?.syncState || 'local-only'});
+      await saveIdea({...(previous || {}),id:previous?.id || newId(),title,notes,category,favorite:previous?.favorite === true,relatedIds,createdAt:previous?.createdAt || now,updatedAt:now,syncState:previous?.syncState || 'local-only'});
       resetIdeaForm(); await renderAll(); showToast(existingId?'تم تحديث الفكرة وروابطها.':'اتحفظت فكرتك وروابطها على هذا الجهاز.');
     } catch { showToast('لم يتم الحفظ. لم نحذف أي بيانات موجودة.'); }
   });
