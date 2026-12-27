@@ -225,7 +225,7 @@ test('voice input appends final Arabic transcription without replacing existing 
 
   recognition.onerror({ error: 'network' });
   assert.match(status.textContent, /تعذر الاتصال بخدمة التعرف على الكلام/);
-  assert.equal(notes.value, 'ملاحظات مكتوبة\\nفكرة أريد تسجيلها');
+  assert.equal(notes.value, 'ملاحظات مكتوبة\nفكرة أريد تسجيلها');
   click(dom, '#voice-idea-btn');
   assert.equal(button.getAttribute('aria-pressed'), 'false');
   assert.equal(button.textContent, '🎙 إدخال صوتي');
