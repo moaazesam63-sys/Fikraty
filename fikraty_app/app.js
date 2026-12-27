@@ -335,11 +335,11 @@ async function init() {
     if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
     const raw = document.getElementById('quick-capture-text').value.trim();
     if (!raw) return showToast('اكتب الفكرة أولًا.');
-    const lines = raw.split(/\\r?\\n/);
+    const lines = raw.split(/\r?\n/);
     const firstLine = (lines.shift() || '').trim();
     const title = (firstLine || raw).slice(0, 100);
     const overflow = firstLine.length > 100 ? firstLine.slice(100) : '';
-    const notes = [overflow, ...lines].filter(Boolean).join('\\n').trim();
+    const notes = [overflow, ...lines].filter(Boolean).join('\n').trim();
     try {
       const now = Date.now();
       await saveIdea({id:newId(),title,notes,createdAt:now,updatedAt:now,syncState:'local-only',captureMethod:'quick'});
