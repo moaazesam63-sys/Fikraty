@@ -32,7 +32,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p ../fikraty-site
           cp -a fikraty_app/. ../fikraty-site/
-          git worktree add --orphan ../fikraty-publish gh-pages
+          git worktree add --detach ../fikraty-publish HEAD
+          cd ../fikraty-publish
+          git switch --orphan gh-pages
+          cd -
           cp -a ../fikraty-site/. ../fikraty-publish/
           touch ../fikraty-publish/.nojekyll
           cd ../fikraty-publish
