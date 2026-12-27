@@ -197,6 +197,22 @@ function resetIdeaForm() {
   document.getElementById('cancel-edit').hidden = true;
   document.getElementById('form-hint').textContent = 'ستُحفظ على هذا الجهاز';
 }
+function resetProjectForm() {
+  const form = document.getElementById('project-form');
+  form.reset();
+  document.getElementById('project-id').value = '';
+  document.getElementById('save-project-btn').textContent = 'حفظ المشروع';
+  document.getElementById('cancel-project-edit').hidden = true;
+  document.getElementById('project-form-hint').textContent = 'يحفظ محليًا على هذا الجهاز';
+}
+function resetTaskForm() {
+  const form = document.getElementById('task-form');
+  form.reset();
+  document.getElementById('task-id').value = '';
+  document.getElementById('save-task-btn').textContent = 'حفظ المهمة';
+  document.getElementById('cancel-task-edit').hidden = true;
+  document.getElementById('task-form-hint').textContent = 'يمكنك تحديث حالة المهمة لاحقًا';
+}
 async function renderProjects() {
   const [projects, tasks, ideas] = await Promise.all([getAllProjects(), getAllTasks(), getAllIdeas()]);
   document.getElementById('projects-count').textContent = projects.length;
@@ -221,7 +237,7 @@ async function renderProjects() {
     const linkedIdeas = ideas.filter(idea => linkedIds.includes(idea.id));
     const projectTasks = tasks.filter(task => task.projectId === project.id);
     const completed = projectTasks.filter(task => task.status === 'done').length;
-    return `<article class="manager-card"><div class="manager-card-top"><span class="status-pill status-${escapeHtml(project.status)}">${statusLabel(project.status)}</span><small>${formatDate(project.createdAt)}</small></div><h3>${escapeHtml(project.title)}</h3>${project.description ? `<p>${escapeHtml(project.description)}</p>` : ''}${linkedIdeas.length ? `<div class="linked-info">الأفكار المرتبطة: ${linkedIdeas.map(idea => escapeHtml(idea.title)).join('، ')}</div>` : ''}<div class="project-progress"><div><span>إنجاز المهام</span><b>${completed} / ${projectTasks.length}</b></div><div class="progress-track"><i style="width:${projectTasks.length ? Math.round(completed/projectTasks.length*100) : 0}%"></i></div></div><div class="manager-card-actions"><label>الحالة <select data-project-status="${escapeHtml(project.id)}"><option value="planned" ${project.status==='planned'?'selected':''}>مخطط</option><option value="active" ${project.status==='active'?'selected':''}>قيد التنفيذ</option><option value="paused" ${project.status==='paused'?'selected':''}>متوقف مؤقتًا</option><option value="done" ${project.status==='done'?'selected':''}>مكتمل</option></select></label><button class="danger" data-delete-project="${escapeHtml(project.id)}" type="button">حذف المشروع</button></div></article>`;
+    return `<article class="manager-card"><div class="manager-card-top"><span class="status-pill status-${escapeHtml(project.status)}">${statusLabel(project.status)}</span><small>${formatDate(project.createdAt)}</small></div><h3>${escapeHtml(project.title)}</h3>${project.description ? `<p>${escapeHtml(project.description)}</p>` : ''}${linkedIdeas.length ? `<div class="linked-info">الأفكار المرتبطة: ${linkedIdeas.map(idea => escapeHtml(idea.title)).join('، ')}</div>` : ''}<div class="project-progress"><div><span>إنجاز المهام</span><b>${completed} / ${projectTasks.length}</b></div><div class="progress-track"><i style="width:${projectTasks.length ? Math.round(completed/projectTasks.length*100) : 0}%"></i></div></div><div class="manager-card-actions"><label>الحالة <select data-project-status="${escapeHtml(project.id)}"><option value="planned" ${project.status==='planned'?'selected':''}>مخطط</option><option value="active" ${project.status==='active'?'selected':''}>قيد التنفيذ</option><option value="paused" ${project.status==='paused'?'selected':''}>متوقف مؤقتًا</option><option value="done" ${project.status==='done'?'selected':''}>مكتمل</option></select></label><button type="button" data-edit-project="${escapeHtml(project.id)}">تعديل</button><button class="danger" data-delete-project="${escapeHtml(project.id)}" type="button">حذف المشروع</button></div></article>`;
   }).join('');
 }
 async function renderTasks() {
@@ -239,7 +255,7 @@ async function renderTasks() {
     const project = projects.find(item => item.id === task.projectId);
     const linkedIdea = ideasForTask.find(item => item.id === task.ideaId);
     const due = task.dueDate ? new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'short',year:'numeric'}).format(new Date(`${task.dueDate}T12:00:00`)) : 'بدون موعد';
-    return `<article class="manager-card task-card ${task.status==='done'?'is-done':''}"><div class="manager-card-top"><span class="status-pill ${task.status==='done'?'status-done':'status-active'}">${statusLabel(task.status,'task')}</span><small>${escapeHtml(due)}</small></div><h3>${escapeHtml(task.title)}</h3>${task.notes ? `<p>${escapeHtml(task.notes)}</p>` : ''}${project ? `<div class="linked-info">المشروع: ${escapeHtml(project.title)}</div>` : ''}${linkedIdea ? `<div class="linked-info">الفكرة: ${escapeHtml(linkedIdea.title)}</div>` : ''}<div class="task-meta"><span class="priority priority-${escapeHtml(task.priority || 'normal')}">الأولوية: ${priorityLabels[task.priority || 'normal']}</span>${task.reminderAt ? `<span class="reminder-meta">تذكير: ${escapeHtml(new Intl.DateTimeFormat('ar-EG',{dateStyle:'short',timeStyle:'short'}).format(new Date(task.reminderAt)))}</span>` : ''}</div><div class="manager-card-actions"><button type="button" data-toggle-task="${escapeHtml(task.id)}">${task.status==='done'?'إعادة فتح المهمة':'تحديد كمكتملة'}</button><button type="button" class="danger" data-delete-task="${escapeHtml(task.id)}">حذف</button></div></article>`;
+    return `<article class="manager-card task-card ${task.status==='done'?'is-done':''}"><div class="manager-card-top"><span class="status-pill ${task.status==='done'?'status-done':'status-active'}">${statusLabel(task.status,'task')}</span><small>${escapeHtml(due)}</small></div><h3>${escapeHtml(task.title)}</h3>${task.notes ? `<p>${escapeHtml(task.notes)}</p>` : ''}${project ? `<div class="linked-info">المشروع: ${escapeHtml(project.title)}</div>` : ''}${linkedIdea ? `<div class="linked-info">الفكرة: ${escapeHtml(linkedIdea.title)}</div>` : ''}<div class="task-meta"><span class="priority priority-${escapeHtml(task.priority || 'normal')}">الأولوية: ${priorityLabels[task.priority || 'normal']}</span>${task.reminderAt ? `<span class="reminder-meta">تذكير: ${escapeHtml(new Intl.DateTimeFormat('ar-EG',{dateStyle:'short',timeStyle:'short'}).format(new Date(task.reminderAt)))}</span>` : ''}</div><div class="manager-card-actions"><button type="button" data-edit-task="${escapeHtml(task.id)}">تعديل</button><button type="button" data-toggle-task="${escapeHtml(task.id)}">${task.status==='done'?'إعادة فتح المهمة':'تحديد كمكتملة'}</button><button type="button" class="danger" data-delete-task="${escapeHtml(task.id)}">حذف</button></div></article>`;
   }).join('');
 }
 async function renderCalendar() {
@@ -389,6 +405,49 @@ async function init() {
       }
       return;
     }
+    const editProjectButton = event.target.closest('[data-edit-project]');
+    if (editProjectButton) {
+      const project = (await getAllProjects()).find(item => item.id === editProjectButton.dataset.editProject);
+      if (!project) return showToast('المشروع لم يعد موجودًا.');
+      document.getElementById('project-id').value = project.id;
+      document.getElementById('project-title').value = project.title || '';
+      document.getElementById('project-description').value = project.description || '';
+      document.getElementById('project-status').value = project.status || 'planned';
+      const linkedIds = Array.isArray(project.ideaIds) ? project.ideaIds : (project.ideaId ? [project.ideaId] : []);
+      Array.from(document.getElementById('project-ideas').options).forEach(option => { option.selected = linkedIds.includes(option.value); });
+      document.getElementById('save-project-btn').textContent = 'حفظ التعديلات';
+      document.getElementById('cancel-project-edit').hidden = false;
+      document.getElementById('project-form-hint').textContent = 'تعديل المشروع المحفوظ مع الاحتفاظ بتاريخ إنشائه';
+      navigate('projects');
+      document.getElementById('project-form').scrollIntoView({behavior:'smooth',block:'center'});
+      document.getElementById('project-title').focus();
+      return;
+    }
+    const editTaskButton = event.target.closest('[data-edit-task]');
+    if (editTaskButton) {
+      const task = (await getAllTasks()).find(item => item.id === editTaskButton.dataset.editTask);
+      if (!task) return showToast('المهمة لم تعد موجودة.');
+      document.getElementById('task-id').value = task.id;
+      document.getElementById('task-title').value = task.title || '';
+      document.getElementById('task-notes').value = task.notes || '';
+      document.getElementById('task-project').value = task.projectId || '';
+      document.getElementById('task-idea').value = task.ideaId || '';
+      document.getElementById('task-due').value = task.dueDate || '';
+      document.getElementById('task-priority').value = task.priority || 'normal';
+      if (task.reminderAt) {
+        const reminderDate = new Date(task.reminderAt);
+        document.getElementById('task-reminder').value = new Date(reminderDate.getTime() - reminderDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      } else {
+        document.getElementById('task-reminder').value = '';
+      }
+      document.getElementById('save-task-btn').textContent = 'حفظ التعديلات';
+      document.getElementById('cancel-task-edit').hidden = false;
+      document.getElementById('task-form-hint').textContent = 'تعديل المهمة مع الاحتفاظ بحالتها وتاريخ إنشائها';
+      navigate('tasks');
+      document.getElementById('task-form').scrollIntoView({behavior:'smooth',block:'center'});
+      document.getElementById('task-title').focus();
+      return;
+    }
     const deleteProjectButton = event.target.closest('[data-delete-project]');
     if (deleteProjectButton) {
       const id = deleteProjectButton.dataset.deleteProject;
@@ -449,20 +508,81 @@ async function init() {
     catch { showToast('لم يتم الحفظ. لم نحذف أي بيانات موجودة.'); }
   });
   document.getElementById('project-form').addEventListener('submit', async event => {
-    event.preventDefault(); const title = document.getElementById('project-title').value.trim(); if (!title) return;
-    try { const ideaIds = Array.from(document.getElementById('project-ideas').selectedOptions).map(option => option.value).filter(Boolean); await saveProject({id:newId(),title,description:document.getElementById('project-description').value.trim(),ideaIds,ideaId:ideaIds[0] || '',status:document.getElementById('project-status').value,createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المشروع على هذا الجهاز.'); }
-    catch { showToast('تعذر حفظ المشروع.'); }
+    event.preventDefault();
+    if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
+    const title = document.getElementById('project-title').value.trim();
+    if (!title) return;
+    const id = document.getElementById('project-id').value;
+    try {
+      const projects = await getAllProjects();
+      const previous = id ? projects.find(item => item.id === id) : null;
+      if (id && !previous) return showToast('المشروع لم يعد موجودًا. حدّث القائمة وحاول مجددًا.');
+      const ideaIds = Array.from(document.getElementById('project-ideas').selectedOptions).map(option => option.value).filter(Boolean);
+      const now = Date.now();
+      await saveProject({
+        ...(previous || {}),
+        id: previous?.id || newId(),
+        title,
+        description: document.getElementById('project-description').value.trim(),
+        ideaIds,
+        ideaId: ideaIds[0] || '',
+        status: document.getElementById('project-status').value,
+        createdAt: previous?.createdAt || now,
+        updatedAt: now,
+        syncState: previous?.syncState || 'local-only'
+      });
+      resetProjectForm();
+      await renderAll();
+      showToast(previous ? 'تم تحديث المشروع على هذا الجهاز.' : 'تم حفظ المشروع على هذا الجهاز.');
+    } catch {
+      showToast('تعذر حفظ المشروع أو تحديثه. لم نحذف أي بيانات موجودة.');
+    }
   });
+  document.getElementById('cancel-project-edit').addEventListener('click', resetProjectForm);
   document.getElementById('projects-list').addEventListener('change', async event => {
     const select = event.target.closest('[data-project-status]'); if (!select) return;
     try { const project = (await getAllProjects()).find(item => item.id === select.dataset.projectStatus); if (project) await saveProject({...project,status:select.value,updatedAt:Date.now()}); await renderAll(); showToast('تم تحديث حالة المشروع.'); }
     catch { showToast('تعذر تحديث حالة المشروع.'); }
   });
   document.getElementById('task-form').addEventListener('submit', async event => {
-    event.preventDefault(); const title = document.getElementById('task-title').value.trim(); if (!title) return;
-    try { await saveTask({id:newId(),title,notes:document.getElementById('task-notes').value.trim(),projectId:document.getElementById('task-project').value,ideaId:document.getElementById('task-idea').value,dueDate:document.getElementById('task-due').value,priority:document.getElementById('task-priority').value,reminderAt:document.getElementById('task-reminder').value ? new Date(document.getElementById('task-reminder').value).toISOString() : '',status:'open',createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المهمة على هذا الجهاز.'); }
-    catch { showToast('تعذر حفظ المهمة.'); }
+    event.preventDefault();
+    if (!db) return showToast('مساحة الحفظ غير متاحة حاليًا.');
+    const title = document.getElementById('task-title').value.trim();
+    if (!title) return;
+    const id = document.getElementById('task-id').value;
+    try {
+      const tasks = await getAllTasks();
+      const previous = id ? tasks.find(item => item.id === id) : null;
+      if (id && !previous) return showToast('المهمة لم تعد موجودة. حدّث القائمة وحاول مجددًا.');
+      const reminderInput = document.getElementById('task-reminder').value;
+      const reminderAt = reminderInput ? new Date(reminderInput).toISOString() : '';
+      const now = Date.now();
+      const changedReminder = reminderAt !== (previous?.reminderAt || '');
+      await saveTask({
+        ...(previous || {}),
+        id: previous?.id || newId(),
+        title,
+        notes: document.getElementById('task-notes').value.trim(),
+        projectId: document.getElementById('task-project').value,
+        ideaId: document.getElementById('task-idea').value,
+        dueDate: document.getElementById('task-due').value,
+        priority: document.getElementById('task-priority').value,
+        reminderAt,
+        reminderShownAt: changedReminder ? null : (previous?.reminderShownAt || null),
+        status: previous?.status || 'open',
+        completedAt: previous?.completedAt || null,
+        createdAt: previous?.createdAt || now,
+        updatedAt: now,
+        syncState: previous?.syncState || 'local-only'
+      });
+      resetTaskForm();
+      await renderAll();
+      showToast(previous ? 'تم تحديث المهمة على هذا الجهاز.' : 'تم حفظ المهمة على هذا الجهاز.');
+    } catch {
+      showToast('تعذر حفظ المهمة أو تحديثها. لم نحذف أي بيانات موجودة.');
+    }
   });
+  document.getElementById('cancel-task-edit').addEventListener('click', resetTaskForm);
   document.getElementById('enable-notifications').addEventListener('click', async () => { if (!('Notification' in window)) return showToast('هذا المتصفح لا يدعم إشعارات النظام.'); const permission = await Notification.requestPermission(); document.getElementById('notification-status').textContent = permission === 'granted' ? 'تم السماح بإشعارات المتصفح' : 'لم يتم السماح بإشعارات المتصفح'; showToast(permission === 'granted' ? 'تم تفعيل الإشعارات.' : 'لم يتم منح إذن الإشعارات.'); });
   await checkReminders();
   setInterval(() => checkReminders().catch(()=>{}), 60000);
