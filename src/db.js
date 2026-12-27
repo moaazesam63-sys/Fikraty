@@ -1,0 +1,6 @@
+const DB_NAME="fikraty-local", VERSION=1, STORE="ideas";
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,VERSION);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(STORE)){const s=db.createObjectStore(STORE,{keyPath:"id"});s.createIndex("updatedAt","updatedAt");s.createIndex("favorite","favorite");}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function run(mode,fn){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode);let req;try{req=fn(tx.objectStore(STORE));}catch(e){db.close();reject(e);return;}tx.oncomplete=()=>{resolve(req?.result);db.close();};tx.onerror=()=>{reject(tx.error);db.close();};tx.onabort=()=>{reject(tx.error||new Error("تم إلغاء العملية"));db.close();};});}
+export const listIdeas=()=>run("readonly",s=>s.getAll());
+export const saveIdea=item=>run("readwrite",s=>s.put(item));
+export const removeIdea=id=>run("readwrite",s=>s.delete(id));
