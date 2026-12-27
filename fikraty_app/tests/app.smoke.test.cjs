@@ -289,6 +289,30 @@ test('encrypted backup round-trips and rejects an incorrect passphrase', async t
   );
 });
 
+test('encrypted backup limits account for ciphertext and Base64 file expansion', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  const limits = dom.window.FikratyBackup.limits;
+  assert.equal(limits.maxCipherBytes, limits.maxPlainBytes + 16);
+  assert.ok(limits.maxFileBytes > Math.ceil(limits.maxCipherBytes * 4 / 3));
+  await assert.rejects(
+    dom.window.FikratyBackup.encryptBackupData({large:'x'.repeat(limits.maxPlainBytes)}, 'عبارة مرور اختبار قوية 123'),
+    /حجم النسخة الاحتياطية أكبر من الحد المسموح/
+  );
+});
+
+test('mobile navigation includes weekly reports', async t => {
+  const dom = launchApp();
+  t.after(() => dom.window.close());
+  await dom.window.__fikratyReady;
+  const reportsButton = dom.window.document.querySelector('.mobile-nav [data-view="reports"]');
+  assert.ok(reportsButton, 'Reports should be reachable from mobile navigation');
+  reportsButton.click();
+  assert.ok(dom.window.document.getElementById('view-reports').classList.contains('active'));
+  assert.ok(reportsButton.classList.contains('active'));
+});
+
 test('backup validation rejects duplicate IDs and restore replaces all stores atomically', async t => {
   const dom = launchApp();
   t.after(() => dom.window.close());
