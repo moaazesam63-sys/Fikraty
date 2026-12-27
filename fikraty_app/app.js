@@ -119,10 +119,15 @@ async function renderProjects() {
   const [projects, tasks, ideas] = await Promise.all([getAllProjects(), getAllTasks(), getAllIdeas()]);
   document.getElementById('projects-count').textContent = projects.length;
   document.getElementById('projects-total').textContent = projects.length;
-  const ideaSelect = document.getElementById('project-idea');
-  const selectedIdea = ideaSelect.value;
-  ideaSelect.innerHTML = '<option value="">بدون ربط حاليًا</option>' + ideas.map(idea => `<option value="${escapeHtml(idea.id)}">${escapeHtml(idea.title)}</option>`).join('');
-  if (ideas.some(idea => idea.id === selectedIdea)) ideaSelect.value = selectedIdea;
+  const ideaSelect = document.getElementById('project-ideas');
+  const selectedIdeas = Array.from(ideaSelect.selectedOptions).map(option => option.value);
+  const availableIdeas = ideas.map(idea => `<option value="${escapeHtml(idea.id)}">${escapeHtml(idea.title)}</option>`).join('');
+  ideaSelect.innerHTML = availableIdeas || '<option value="" disabled>أضف فكرة أولًا لربطها بمشروع</option>';
+  selectedIdeas.forEach(id => { const option = Array.from(ideaSelect.options).find(item => item.value === id); if (option) option.selected = true; });
+  const taskIdeaSelect = document.getElementById('task-idea');
+  const selectedTaskIdea = taskIdeaSelect.value;
+  taskIdeaSelect.innerHTML = '<option value="">بدون فكرة مباشرة</option>' + availableIdeas;
+  if (ideas.some(idea => idea.id === selectedTaskIdea)) taskIdeaSelect.value = selectedTaskIdea;
   const projectSelect = document.getElementById('task-project');
   const selectedProject = projectSelect.value;
   projectSelect.innerHTML = '<option value="">بدون مشروع</option>' + projects.map(project => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('');
@@ -130,14 +135,15 @@ async function renderProjects() {
   const list = document.getElementById('projects-list');
   if (!projects.length) { list.innerHTML = '<div class="empty-state">لا توجد مشروعات بعد. أضف أول مشروع من النموذج أعلاه.</div>'; return; }
   list.innerHTML = projects.map(project => {
-    const linkedIdea = ideas.find(idea => idea.id === project.ideaId);
+    const linkedIds = Array.isArray(project.ideaIds) ? project.ideaIds : (project.ideaId ? [project.ideaId] : []);
+    const linkedIdeas = ideas.filter(idea => linkedIds.includes(idea.id));
     const projectTasks = tasks.filter(task => task.projectId === project.id);
     const completed = projectTasks.filter(task => task.status === 'done').length;
-    return `<article class="manager-card"><div class="manager-card-top"><span class="status-pill status-${escapeHtml(project.status)}">${statusLabel(project.status)}</span><small>${formatDate(project.createdAt)}</small></div><h3>${escapeHtml(project.title)}</h3>${project.description ? `<p>${escapeHtml(project.description)}</p>` : ''}${linkedIdea ? `<div class="linked-info">الفكرة: ${escapeHtml(linkedIdea.title)}</div>` : ''}<div class="project-progress"><div><span>إنجاز المهام</span><b>${completed} / ${projectTasks.length}</b></div><div class="progress-track"><i style="width:${projectTasks.length ? Math.round(completed/projectTasks.length*100) : 0}%"></i></div></div><div class="manager-card-actions"><label>الحالة <select data-project-status="${escapeHtml(project.id)}"><option value="planned" ${project.status==='planned'?'selected':''}>مخطط</option><option value="active" ${project.status==='active'?'selected':''}>قيد التنفيذ</option><option value="paused" ${project.status==='paused'?'selected':''}>متوقف مؤقتًا</option><option value="done" ${project.status==='done'?'selected':''}>مكتمل</option></select></label><button class="danger" data-delete-project="${escapeHtml(project.id)}" type="button">حذف المشروع</button></div></article>`;
+    return `<article class="manager-card"><div class="manager-card-top"><span class="status-pill status-${escapeHtml(project.status)}">${statusLabel(project.status)}</span><small>${formatDate(project.createdAt)}</small></div><h3>${escapeHtml(project.title)}</h3>${project.description ? `<p>${escapeHtml(project.description)}</p>` : ''}${linkedIdeas.length ? `<div class="linked-info">الأفكار المرتبطة: ${linkedIdeas.map(idea => escapeHtml(idea.title)).join('، ')}</div>` : ''}<div class="project-progress"><div><span>إنجاز المهام</span><b>${completed} / ${projectTasks.length}</b></div><div class="progress-track"><i style="width:${projectTasks.length ? Math.round(completed/projectTasks.length*100) : 0}%"></i></div></div><div class="manager-card-actions"><label>الحالة <select data-project-status="${escapeHtml(project.id)}"><option value="planned" ${project.status==='planned'?'selected':''}>مخطط</option><option value="active" ${project.status==='active'?'selected':''}>قيد التنفيذ</option><option value="paused" ${project.status==='paused'?'selected':''}>متوقف مؤقتًا</option><option value="done" ${project.status==='done'?'selected':''}>مكتمل</option></select></label><button class="danger" data-delete-project="${escapeHtml(project.id)}" type="button">حذف المشروع</button></div></article>`;
   }).join('');
 }
 async function renderTasks() {
-  const [tasks, projects] = await Promise.all([getAllTasks(), getAllProjects()]);
+  const [tasks, projects, ideasForTask] = await Promise.all([getAllTasks(), getAllProjects(), getAllIdeas()]);
   const openTasks = tasks.filter(task => task.status !== 'done');
   const doneTasks = tasks.filter(task => task.status === 'done');
   document.getElementById('tasks-count').textContent = openTasks.length;
@@ -149,8 +155,9 @@ async function renderTasks() {
   const sorted = [...tasks].sort((a,b) => (a.status === 'done') - (b.status === 'done') || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || b.createdAt-a.createdAt);
   list.innerHTML = sorted.map(task => {
     const project = projects.find(item => item.id === task.projectId);
+    const linkedIdea = ideasForTask.find(item => item.id === task.ideaId);
     const due = task.dueDate ? new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'short',year:'numeric'}).format(new Date(`${task.dueDate}T12:00:00`)) : 'بدون موعد';
-    return `<article class="manager-card task-card ${task.status==='done'?'is-done':''}"><div class="manager-card-top"><span class="status-pill ${task.status==='done'?'status-done':'status-active'}">${statusLabel(task.status,'task')}</span><small>${escapeHtml(due)}</small></div><h3>${escapeHtml(task.title)}</h3>${task.notes ? `<p>${escapeHtml(task.notes)}</p>` : ''}${project ? `<div class="linked-info">المشروع: ${escapeHtml(project.title)}</div>` : ''}<div class="task-meta"><span class="priority priority-${escapeHtml(task.priority || 'normal')}">الأولوية: ${priorityLabels[task.priority || 'normal']}</span>${task.reminderAt ? `<span class="reminder-meta">تذكير: ${escapeHtml(new Intl.DateTimeFormat('ar-EG',{dateStyle:'short',timeStyle:'short'}).format(new Date(task.reminderAt)))}</span>` : ''}</div><div class="manager-card-actions"><button type="button" data-toggle-task="${escapeHtml(task.id)}">${task.status==='done'?'إعادة فتح المهمة':'تحديد كمكتملة'}</button><button type="button" class="danger" data-delete-task="${escapeHtml(task.id)}">حذف</button></div></article>`;
+    return `<article class="manager-card task-card ${task.status==='done'?'is-done':''}"><div class="manager-card-top"><span class="status-pill ${task.status==='done'?'status-done':'status-active'}">${statusLabel(task.status,'task')}</span><small>${escapeHtml(due)}</small></div><h3>${escapeHtml(task.title)}</h3>${task.notes ? `<p>${escapeHtml(task.notes)}</p>` : ''}${project ? `<div class="linked-info">المشروع: ${escapeHtml(project.title)}</div>` : ''}${linkedIdea ? `<div class="linked-info">الفكرة: ${escapeHtml(linkedIdea.title)}</div>` : ''}<div class="task-meta"><span class="priority priority-${escapeHtml(task.priority || 'normal')}">الأولوية: ${priorityLabels[task.priority || 'normal']}</span>${task.reminderAt ? `<span class="reminder-meta">تذكير: ${escapeHtml(new Intl.DateTimeFormat('ar-EG',{dateStyle:'short',timeStyle:'short'}).format(new Date(task.reminderAt)))}</span>` : ''}</div><div class="manager-card-actions"><button type="button" data-toggle-task="${escapeHtml(task.id)}">${task.status==='done'?'إعادة فتح المهمة':'تحديد كمكتملة'}</button><button type="button" class="danger" data-delete-task="${escapeHtml(task.id)}">حذف</button></div></article>`;
   }).join('');
 }
 async function renderCalendar() {
@@ -359,7 +366,7 @@ async function init() {
   });
   document.getElementById('project-form').addEventListener('submit', async event => {
     event.preventDefault(); const title = document.getElementById('project-title').value.trim(); if (!title) return;
-    try { await saveProject({id:newId(),title,description:document.getElementById('project-description').value.trim(),ideaId:document.getElementById('project-idea').value,status:document.getElementById('project-status').value,createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المشروع على هذا الجهاز.'); }
+    try { const ideaIds = Array.from(document.getElementById('project-ideas').selectedOptions).map(option => option.value).filter(Boolean); await saveProject({id:newId(),title,description:document.getElementById('project-description').value.trim(),ideaIds,ideaId:ideaIds[0] || '',status:document.getElementById('project-status').value,createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المشروع على هذا الجهاز.'); }
     catch { showToast('تعذر حفظ المشروع.'); }
   });
   document.getElementById('projects-list').addEventListener('change', async event => {
@@ -369,7 +376,7 @@ async function init() {
   });
   document.getElementById('task-form').addEventListener('submit', async event => {
     event.preventDefault(); const title = document.getElementById('task-title').value.trim(); if (!title) return;
-    try { await saveTask({id:newId(),title,notes:document.getElementById('task-notes').value.trim(),projectId:document.getElementById('task-project').value,dueDate:document.getElementById('task-due').value,priority:document.getElementById('task-priority').value,reminderAt:document.getElementById('task-reminder').value ? new Date(document.getElementById('task-reminder').value).toISOString() : '',status:'open',createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المهمة على هذا الجهاز.'); }
+    try { await saveTask({id:newId(),title,notes:document.getElementById('task-notes').value.trim(),projectId:document.getElementById('task-project').value,ideaId:document.getElementById('task-idea').value,dueDate:document.getElementById('task-due').value,priority:document.getElementById('task-priority').value,reminderAt:document.getElementById('task-reminder').value ? new Date(document.getElementById('task-reminder').value).toISOString() : '',status:'open',createdAt:Date.now(),updatedAt:Date.now(),syncState:'local-only'}); event.target.reset(); await renderAll(); showToast('تم حفظ المهمة على هذا الجهاز.'); }
     catch { showToast('تعذر حفظ المهمة.'); }
   });
   document.getElementById('enable-notifications').addEventListener('click', async () => { if (!('Notification' in window)) return showToast('هذا المتصفح لا يدعم إشعارات النظام.'); const permission = await Notification.requestPermission(); document.getElementById('notification-status').textContent = permission === 'granted' ? 'تم السماح بإشعارات المتصفح' : 'لم يتم السماح بإشعارات المتصفح'; showToast(permission === 'granted' ? 'تم تفعيل الإشعارات.' : 'لم يتم منح إذن الإشعارات.'); });
