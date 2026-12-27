@@ -153,3 +153,28 @@ test('core ideas, links, projects, tasks, and reload persistence', async t => {
   await until(() => reloaded.window.document.querySelectorAll('#all-ideas .idea-card').length === 1, 'Ideas did not survive reload');
   await until(() => reloaded.window.document.querySelectorAll('#tasks-list .task-card').length === 1, 'Tasks did not survive reload');
 });
+
+
+test('offline shell manifest and precache assets are consistent', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.name, 'فكرتي');
+  assert.equal(manifest.lang, 'ar');
+  assert.equal(manifest.dir, 'rtl');
+
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const cacheName = sw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
+  assert.ok(cacheName, 'Service worker cache version is declared');
+  assert.match(cacheName, /^fikraty-shell-v\\d+$/);
+
+  const precacheMatch = sw.match(/const APP_FILES = \\[(.*?)\\];/s);
+  assert.ok(precacheMatch, 'Service worker precache list is declared');
+  const precacheFiles = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.ok(precacheFiles.includes('./index.html'));
+  assert.ok(precacheFiles.includes('./styles.css'));
+  assert.ok(precacheFiles.includes('./app.js'));
+  assert.ok(precacheFiles.includes('./manifest.webmanifest'));
+  for (const file of precacheFiles) {
+    const localPath = path.resolve(root, file.replace(/^\\.\\//, ''));
+    assert.ok(fs.existsSync(localPath), `Precache asset is missing: ${file}`);
+  }
+});
