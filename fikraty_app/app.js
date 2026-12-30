@@ -173,7 +173,7 @@ async function renderVents() {
   const items = await getAll('vents');
   const list = document.getElementById('vents-list');
   if (!list) return;
-  list.innerHTML = items.length ? items.map(item => `<article class="vent-card"><small>${formatDate(item.createdAt)}</small><p>${escapeHtml(item.text)}</p><div class="vent-actions"><button type="button" data-vent-script="${escapeHtml(item.id)}">تحويل إلى نص فيديو</button><button type="button" class="danger" data-vent-delete="${escapeHtml(item.id)}">حذف</button></div></article>`).join('') : '<div class="empty-state">مساحتك هنا خاصة بك. اكتب ما تريد الاحتفاظ به.</div>';
+  list.innerHTML = items.length ? items.map(item => `<article class="vent-card"><small>${formatDate(item.createdAt)}</small><p>${escapeHtml(item.text)}</p><div class="vent-actions"><button type="button" data-vent-edit="${escapeHtml(item.id)}">تحويل إلى نص فيديو</button><button type="button" class="danger" data-vent-delete="${escapeHtml(item.id)}">حذف</button></div></article>`).join('') : '<div class="empty-state">مساحتك هنا خاصة بك. اكتب ما تريد الاحتفاظ به.</div>';
 }
 function ventProposal(text, mode) {
   const clean = text.trim().replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
@@ -238,9 +238,9 @@ async function init() {
   });
   document.getElementById('vent-form')?.addEventListener('submit', async event => {
     event.preventDefault();
-    const field = document.getElementById('vent-text'), text = field.value.trim();
+    const field = document.getElementById('vent-text'), text = field.value.trim(), editId=document.getElementById('vent-edit-id').value;
     if (!text) return;
-    try { await putRecord('vents', {id:newId(), text, createdAt:Date.now(), updatedAt:Date.now(), syncState:'local-only'}); field.value=''; await renderVents(); showToast('تم حفظ النص على هذا الجهاز.'); }
+    try { const previous=editId?(await getAll('vents')).find(x=>x.id===editId):null; await putRecord('vents', {id:editId||newId(), text, createdAt:previous?.createdAt||Date.now(), updatedAt:Date.now(), syncState:'local-only'}); field.value=''; document.getElementById('vent-edit-id').value=''; document.getElementById('vent-save-btn').textContent='حفظ النص'; document.getElementById('vent-cancel-edit').hidden=true; await renderVents(); showToast(editId?'تم تحديث النص المحفوظ على الجهاز.':'تم حفظ النص على هذا الجهاز.'); }
     catch { showToast('تعذر حفظ النص. لم يتم تغيير المحتوى السابق.'); }
   });
   document.getElementById('vent-rewrite')?.addEventListener('click', () => {
@@ -251,6 +251,7 @@ async function init() {
     const text = document.getElementById('vent-text').value;
     document.getElementById('vent-proposal').textContent = ventProposal(text, 'ideas') || 'اكتب نصًا أولًا لعرض اقتراح.';
   });
+  document.getElementById('vent-cancel-edit')?.addEventListener('click', () => { document.getElementById('vent-edit-id').value=''; document.getElementById('vent-text').value=''; document.getElementById('vent-save-btn').textContent='حفظ النص'; document.getElementById('vent-cancel-edit').hidden=true; });
   document.getElementById('vent-mic')?.addEventListener('click', () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return showToast('الإدخال الصوتي غير مدعوم في هذا المتصفح.');
@@ -260,9 +261,9 @@ async function init() {
     recognition.start();
   });
   document.getElementById('vents-list')?.addEventListener('click', async event => {
-    const del=event.target.closest('[data-vent-delete]'), script=event.target.closest('[data-vent-script]');
+    const del=event.target.closest('[data-vent-delete]'), edit=event.target.closest('[data-vent-edit]');
     if (del && confirm('حذف هذا النص من الجهاز؟')) { await deleteRecord('vents', del.dataset.ventDelete); await renderVents(); }
-    if (script) { const item=(await getAll('vents')).find(x=>x.id===script.dataset.ventScript); if(item){ document.getElementById('vent-text').value=item.text; document.getElementById('vent-proposal').textContent='يمكنك إعداد نص فيديو من تجربتك أو استخراج حكمة عامة بعد مراجعة المحتوى. لا يتم إنشاء أو نشر فيديو تلقائيًا.'; navigate('vents'); } }
+    if (edit) { const item=(await getAll('vents')).find(x=>x.id===edit.dataset.ventEdit); if(item){ document.getElementById('vent-edit-id').value=item.id; document.getElementById('vent-text').value=item.text; document.getElementById('vent-save-btn').textContent='حفظ التعديل'; document.getElementById('vent-cancel-edit').hidden=false; document.getElementById('vent-proposal').textContent='أنت تعدّل نسخة النص المحفوظ. لن يتغير الأصل حتى تضغط حفظ التعديل.'; navigate('vents'); document.getElementById('vent-text').focus(); } }
   });
   document.getElementById('welcome-add').addEventListener('click', () => { document.getElementById('idea-title').focus(); document.getElementById('idea-form').scrollIntoView({behavior:'smooth',block:'center'}); });
   document.getElementById('idea-search').addEventListener('input', renderIdeas);
