@@ -1,5 +1,5 @@
 const DB_NAME = 'fikraty-local';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 let db;
 let toastTimer;
 
@@ -18,6 +18,7 @@ function openDatabase() {
         projects.createIndex('createdAt', 'createdAt');
         projects.createIndex('status', 'status');
       }
+      if (!database.objectStoreNames.contains('vents')) database.createObjectStore('vents', { keyPath: 'id' });
       if (!database.objectStoreNames.contains('tasks')) {
         const tasks = database.createObjectStore('tasks', { keyPath: 'id' });
         tasks.createIndex('createdAt', 'createdAt');
@@ -367,11 +368,22 @@ async function renderReports() {
     <div class="report-grid">${metrics.map(([label,count,icon]) => `<article class="report-card"><span aria-hidden="true">${icon}</span><div><small>${label}</small><strong>${count}</strong></div></article>`).join('')}</div>
     <div class="report-note">يعرض التقرير البيانات المحفوظة على هذا الجهاز فقط. بدأ تسجيل تاريخ إنجاز المهام من هذا التحديث؛ لذلك لا تُحتسب المهام القديمة المكتملة التي لا تملك تاريخ إنجاز مسجلًا.</div>`;
 }
-async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar(), renderReports()]); }
+async function renderVents() {
+  const items = await getAll('vents');
+  const list = document.getElementById('vents-list');
+  if (!list) return;
+  list.innerHTML = items.length ? items.map(item => `<article class="vent-card"><small>${formatDate(item.createdAt)}</small><p>${escapeHtml(item.text)}</p><div class="vent-actions"><button type="button" data-vent-edit="${escapeHtml(item.id)}">تحويل إلى نص فيديو</button><button type="button" class="danger" data-vent-delete="${escapeHtml(item.id)}">حذف</button></div></article>`).join('') : '<div class="empty-state">مساحتك هنا خاصة بك. اكتب ما تريد الاحتفاظ به.</div>';
+}
+function ventProposal(text, mode) {
+  const clean = text.trim().replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
+  if (mode === 'rewrite') return clean ? 'صياغة مقترحة للمراجعة:\n\n' + clean.replace(/\s*([،؛.!؟])\s*/g, '$1 ').replace(/(^|\n)([ا-ي])/g, '$1$2') : '';
+  return clean ? 'أفكار يمكن التفكير فيها:\n• ما الفكرة الأساسية التي تريد أن تصل للقارئ؟\n• هل توجد زاوية أخرى أو درس عملي يمكن إضافته؟\n• ما الخطوة الصغيرة التي يمكن استخلاصها من التجربة؟' : '';
+}
+async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar(), renderReports(), renderVents()]); }
 function navigate(view) {
   document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  const titles = {home:'مساحة أفكارك',ideas:'أفكاري',projects:'مشروعاتي',tasks:'مهامي',calendar:'التقويم',reports:'تقاريري',settings:'الإعدادات'};
+  const titles = {home:'مساحة أفكارك',ideas:'أفكاري',projects:'مشروعاتي',tasks:'مهامي',calendar:'التقويم',reports:'تقاريري',settings:'الإعدادات',vents:'فضفضة'};
   document.getElementById('page-title').textContent = titles[view] || 'فكرتي';
   if (view === 'reports' && db) renderReports().catch(() => showToast('تعذر تحديث التقرير الأسبوعي.'));
   window.scrollTo({top:0,behavior:'smooth'});
@@ -483,7 +495,7 @@ function validateBackupPayload(payload) {
   if (!payload || payload.format !== 'fikraty-backup' || payload.version !== 1 || !payload.data) {
     throw new Error('ملف النسخة الاحتياطية غير صالح أو غير مدعوم.');
   }
-  for (const name of ['ideas','projects','tasks']) {
+  for (const name of ['ideas','projects','tasks', ...(payload.data.vents === undefined ? [] : ['vents'])]) {
     const records = payload.data[name];
     if (!Array.isArray(records) || records.length > 100000) throw new Error('بيانات النسخة الاحتياطية غير مكتملة.');
     const ids = new Set();
@@ -521,16 +533,17 @@ async function decryptBackupData(envelope, password) {
   catch (error) { if (error instanceof SyntaxError) throw new Error('محتوى النسخة الاحتياطية غير قابل للقراءة.'); throw error; }
 }
 async function createBackupPayload() {
-  const [ideas, projects, tasks] = await Promise.all([getAllIdeas(), getAllProjects(), getAllTasks()]);
-  return {format:'fikraty-backup', version:1, exportedAt:new Date().toISOString(), appVersion:'0.5.0', data:{ideas,projects,tasks}};
+  const [ideas, projects, tasks, vents] = await Promise.all([getAllIdeas(), getAllProjects(), getAllTasks(), getAll('vents')]);
+  return {format:'fikraty-backup', version:1, exportedAt:new Date().toISOString(), appVersion:'0.5.0', data:{ideas,projects,tasks,vents}};
 }
 async function restoreBackupData(payload) {
   validateBackupPayload(payload);
   return new Promise((resolve, reject) => {
     let transaction;
     try {
-      transaction = db.transaction(['ideas','projects','tasks'], 'readwrite');
-      for (const name of ['ideas','projects','tasks']) {
+      const stores = ['ideas','projects','tasks', ...(Array.isArray(payload.data.vents) ? ['vents'] : [])];
+      transaction = db.transaction(stores, 'readwrite');
+      for (const name of stores) {
         const store = transaction.objectStore(name);
         store.clear();
         payload.data[name].forEach(record => store.put(record));
@@ -549,7 +562,52 @@ async function init() {
   }
   try { await openDatabase(); await renderAll(); }
   catch (error) { showToast(error.message || 'تعذر فتح مساحة الحفظ المحلية.'); }
-  document.addEventListener('click', async event => {
+document.getElementById('vent-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const field = document.getElementById('vent-text'), text = field.value.trim(), editId=document.getElementById('vent-edit-id').value;
+    if (!text) return;
+    try { const previous=editId?(await getAll('vents')).find(x=>x.id===editId):null; await putRecord('vents', {id:editId||newId(), text, createdAt:previous?.createdAt||Date.now(), updatedAt:Date.now(), syncState:'local-only'}); field.value=''; document.getElementById('vent-edit-id').value=''; document.getElementById('vent-save-btn').textContent='حفظ النص'; document.getElementById('vent-cancel-edit').hidden=true; await renderVents(); showToast(editId?'تم تحديث النص المحفوظ على الجهاز.':'تم حفظ النص على هذا الجهاز.'); }
+    catch { showToast('تعذر حفظ النص. لم يتم تغيير المحتوى السابق.'); }
+  });
+  document.getElementById('vent-rewrite')?.addEventListener('click', () => {
+    const text = document.getElementById('vent-text').value;
+    document.getElementById('vent-proposal').textContent = ventProposal(text, 'rewrite') || 'اكتب نصًا أولًا لعرض اقتراح.';
+  });
+  document.getElementById('vent-video-experience')?.addEventListener('click', () => {
+    const source=document.getElementById('vent-text').value.trim();
+    if(!source) return showToast('اكتب النص أولًا لإعداد المسودة.');
+    document.getElementById('vent-video-draft').value='عنوان مقترح: درس من تجربة\n\nنص أولي للمراجعة:\n'+source+'\n\nقبل المشاركة: احذف الأسماء وأماكن العمل والمدن والتواريخ والتفاصيل التي قد تكشف هويتك. راجع النص كاملًا قبل استخدامه.';
+    document.getElementById('vent-video-draft').focus();
+  });
+  document.getElementById('vent-video-wisdom')?.addEventListener('click', () => {
+    document.getElementById('vent-video-draft').value='الحكمة العامة:\n[اكتب الدرس بصيغة عامة لا تشير إلى شخص بعينه]\n\nقصة مستقلة:\n[أنشئ موقفًا خياليًا جديدًا يوضح الحكمة، دون نسخ تفاصيل التجربة الأصلية]\n\nخاتمة:\n[جملة قصيرة تلخص الفكرة]';
+    document.getElementById('vent-video-draft').focus();
+  });
+  document.getElementById('vent-video-copy')?.addEventListener('click', async () => {
+    const draft=document.getElementById('vent-video-draft').value;
+    if(!draft.trim()) return showToast('لا توجد مسودة لنسخها.');
+    try { await navigator.clipboard.writeText(draft); showToast('تم نسخ المسودة.'); } catch { showToast('تعذر النسخ من هذا المتصفح.'); }
+  });
+  document.getElementById('vent-ideas')?.addEventListener('click', () => {
+    const text = document.getElementById('vent-text').value;
+    document.getElementById('vent-proposal').textContent = ventProposal(text, 'ideas') || 'اكتب نصًا أولًا لعرض اقتراح.';
+  });
+  document.getElementById('vent-clear-all')?.addEventListener('click', async () => { const items=await getAll('vents'); if(!items.length) return showToast('لا توجد نصوص محفوظة.'); if(!confirm('سيتم حذف كل نصوص فضفضة المحفوظة على هذا الجهاز. لا يمكن التراجع. هل تريد المتابعة؟')) return; try { for(const item of items) await deleteRecord('vents',item.id); await renderVents(); document.getElementById('vent-text').value=''; document.getElementById('vent-edit-id').value=''; showToast('تم حذف سجل فضفضة من هذا الجهاز.'); } catch { showToast('تعذر حذف السجل بالكامل.'); } });
+  document.getElementById('vent-cancel-edit')?.addEventListener('click', () => { document.getElementById('vent-edit-id').value=''; document.getElementById('vent-text').value=''; document.getElementById('vent-save-btn').textContent='حفظ النص'; document.getElementById('vent-cancel-edit').hidden=true; });
+  document.getElementById('vent-mic')?.addEventListener('click', () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return showToast('الإدخال الصوتي غير مدعوم في هذا المتصفح.');
+    const recognition = new SR(); recognition.lang='ar-EG'; recognition.interimResults=false;
+    recognition.onresult = e => { document.getElementById('vent-text').value += (document.getElementById('vent-text').value ? '\n' : '') + e.results[0][0].transcript; };
+    recognition.onerror = () => showToast('تعذر التقاط الصوت. يمكنك الكتابة بدلًا من ذلك.');
+    recognition.start();
+  });
+  document.getElementById('vents-list')?.addEventListener('click', async event => {
+    const del=event.target.closest('[data-vent-delete]'), edit=event.target.closest('[data-vent-edit]');
+    if (del && confirm('حذف هذا النص من الجهاز؟')) { await deleteRecord('vents', del.dataset.ventDelete); await renderVents(); }
+    if (edit) { const item=(await getAll('vents')).find(x=>x.id===edit.dataset.ventEdit); if(item){ document.getElementById('vent-edit-id').value=item.id; document.getElementById('vent-text').value=item.text; document.getElementById('vent-save-btn').textContent='حفظ التعديل'; document.getElementById('vent-cancel-edit').hidden=false; document.getElementById('vent-proposal').textContent='أنت تعدّل نسخة النص المحفوظ. لن يتغير الأصل حتى تضغط حفظ التعديل.'; navigate('vents'); document.getElementById('vent-text').focus(); } }
+  });
+    document.addEventListener('click', async event => {
     const nav = event.target.closest('[data-view]');
     if (nav) { navigate(nav.dataset.view); return; }
     const ideaAction = event.target.closest('#all-ideas [data-action]');
@@ -788,6 +846,7 @@ async function init() {
       const envelope = JSON.parse(await file.text());
       const payload = await decryptBackupData(envelope, password);
       const counts = ['ideas','projects','tasks'].map(name => payload.data[name].length);
+      const ventCount = Array.isArray(payload.data.vents) ? payload.data.vents.length : 0;
       if (!window.confirm(`سيتم استبدال البيانات المحلية الحالية بالنسخة المختارة.\nالأفكار: ${counts[0]} — المشروعات: ${counts[1]} — المهام: ${counts[2]}\nهل تريد المتابعة؟`)) return;
       status.textContent = 'جارٍ استعادة البيانات...';
       await restoreBackupData(payload);
