@@ -247,6 +247,21 @@ async function init() {
     const text = document.getElementById('vent-text').value;
     document.getElementById('vent-proposal').textContent = ventProposal(text, 'rewrite') || 'اكتب نصًا أولًا لعرض اقتراح.';
   });
+  document.getElementById('vent-video-experience')?.addEventListener('click', () => {
+    const source=document.getElementById('vent-text').value.trim();
+    if(!source) return showToast('اكتب النص أولًا لإعداد المسودة.');
+    document.getElementById('vent-video-draft').value='عنوان مقترح: درس من تجربة\\n\\nنص أولي للمراجعة:\\n'+source+'\\n\\nقبل المشاركة: احذف الأسماء وأماكن العمل والمدن والتواريخ والتفاصيل التي قد تكشف هويتك. راجع النص كاملًا قبل استخدامه.';
+    document.getElementById('vent-video-draft').focus();
+  });
+  document.getElementById('vent-video-wisdom')?.addEventListener('click', () => {
+    document.getElementById('vent-video-draft').value='الحكمة العامة:\\n[اكتب الدرس بصيغة عامة لا تشير إلى شخص بعينه]\\n\\nقصة مستقلة:\\n[أنشئ موقفًا خياليًا جديدًا يوضح الحكمة، دون نسخ تفاصيل التجربة الأصلية]\\n\\nخاتمة:\\n[جملة قصيرة تلخص الفكرة]';
+    document.getElementById('vent-video-draft').focus();
+  });
+  document.getElementById('vent-video-copy')?.addEventListener('click', async () => {
+    const draft=document.getElementById('vent-video-draft').value;
+    if(!draft.trim()) return showToast('لا توجد مسودة لنسخها.');
+    try { await navigator.clipboard.writeText(draft); showToast('تم نسخ المسودة.'); } catch { showToast('تعذر النسخ من هذا المتصفح.'); }
+  });
   document.getElementById('vent-ideas')?.addEventListener('click', () => {
     const text = document.getElementById('vent-text').value;
     document.getElementById('vent-proposal').textContent = ventProposal(text, 'ideas') || 'اكتب نصًا أولًا لعرض اقتراح.';
