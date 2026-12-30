@@ -1,0 +1,11 @@
+{
+  "name": "فكرتي",
+  "short_name": "فكرتي",
+  "description": "مساحة شخصية لتنظيم الأفكار والمشروعات والمهام",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4F5F2",
+  "theme_color": "#24364B"
+}
