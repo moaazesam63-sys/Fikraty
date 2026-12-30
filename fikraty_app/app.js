@@ -250,11 +250,11 @@ async function init() {
   document.getElementById('vent-video-experience')?.addEventListener('click', () => {
     const source=document.getElementById('vent-text').value.trim();
     if(!source) return showToast('اكتب النص أولًا لإعداد المسودة.');
-    document.getElementById('vent-video-draft').value='عنوان مقترح: درس من تجربة\\n\\nنص أولي للمراجعة:\\n'+source+'\\n\\nقبل المشاركة: احذف الأسماء وأماكن العمل والمدن والتواريخ والتفاصيل التي قد تكشف هويتك. راجع النص كاملًا قبل استخدامه.';
+    document.getElementById('vent-video-draft').value='عنوان مقترح: درس من تجربة\n\nنص أولي للمراجعة:\n'+source+'\n\nقبل المشاركة: احذف الأسماء وأماكن العمل والمدن والتواريخ والتفاصيل التي قد تكشف هويتك. راجع النص كاملًا قبل استخدامه.';
     document.getElementById('vent-video-draft').focus();
   });
   document.getElementById('vent-video-wisdom')?.addEventListener('click', () => {
-    document.getElementById('vent-video-draft').value='الحكمة العامة:\\n[اكتب الدرس بصيغة عامة لا تشير إلى شخص بعينه]\\n\\nقصة مستقلة:\\n[أنشئ موقفًا خياليًا جديدًا يوضح الحكمة، دون نسخ تفاصيل التجربة الأصلية]\\n\\nخاتمة:\\n[جملة قصيرة تلخص الفكرة]';
+    document.getElementById('vent-video-draft').value='الحكمة العامة:\n[اكتب الدرس بصيغة عامة لا تشير إلى شخص بعينه]\n\nقصة مستقلة:\n[أنشئ موقفًا خياليًا جديدًا يوضح الحكمة، دون نسخ تفاصيل التجربة الأصلية]\n\nخاتمة:\n[جملة قصيرة تلخص الفكرة]';
     document.getElementById('vent-video-draft').focus();
   });
   document.getElementById('vent-video-copy')?.addEventListener('click', async () => {
@@ -266,12 +266,13 @@ async function init() {
     const text = document.getElementById('vent-text').value;
     document.getElementById('vent-proposal').textContent = ventProposal(text, 'ideas') || 'اكتب نصًا أولًا لعرض اقتراح.';
   });
+  document.getElementById('vent-clear-all')?.addEventListener('click', async () => { const items=await getAll('vents'); if(!items.length) return showToast('لا توجد نصوص محفوظة.'); if(!confirm('سيتم حذف كل نصوص فضفضة المحفوظة على هذا الجهاز. لا يمكن التراجع. هل تريد المتابعة؟')) return; try { for(const item of items) await deleteRecord('vents',item.id); await renderVents(); document.getElementById('vent-text').value=''; document.getElementById('vent-edit-id').value=''; showToast('تم حذف سجل فضفضة من هذا الجهاز.'); } catch { showToast('تعذر حذف السجل بالكامل.'); } });
   document.getElementById('vent-cancel-edit')?.addEventListener('click', () => { document.getElementById('vent-edit-id').value=''; document.getElementById('vent-text').value=''; document.getElementById('vent-save-btn').textContent='حفظ النص'; document.getElementById('vent-cancel-edit').hidden=true; });
   document.getElementById('vent-mic')?.addEventListener('click', () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return showToast('الإدخال الصوتي غير مدعوم في هذا المتصفح.');
     const recognition = new SR(); recognition.lang='ar-EG'; recognition.interimResults=false;
-    recognition.onresult = e => { document.getElementById('vent-text').value += (document.getElementById('vent-text').value ? '\\n' : '') + e.results[0][0].transcript; };
+    recognition.onresult = e => { document.getElementById('vent-text').value += (document.getElementById('vent-text').value ? '\n' : '') + e.results[0][0].transcript; };
     recognition.onerror = () => showToast('تعذر التقاط الصوت. يمكنك الكتابة بدلًا من ذلك.');
     recognition.start();
   });
