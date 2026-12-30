@@ -30,3 +30,7 @@
 
 /* النسخ الاحتياطي المشفر */
 .backup-panel{display:grid;gap:11px;max-width:760px}.backup-panel>label{font-size:12px;font-weight:700;color:#526273}.backup-panel input{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fbfcfc;color:var(--ink);font:13px 'Cairo',Tahoma,sans-serif}.backup-panel input:focus{outline:2px solid #497d8333;border-color:var(--teal)}.backup-description,.backup-status{font-size:11px;line-height:1.9;color:var(--muted);margin:0}.backup-secondary{justify-self:start;border:1px solid #dce5e8;border-radius:10px;padding:10px 16px;background:#edf4f2;color:var(--teal);font:700 12px 'Cairo',Tahoma,sans-serif;cursor:pointer}.backup-divider{height:1px;background:var(--line);margin:7px 0}.sync-notice{margin-top:16px;min-height:150px}.sync-notice p{line-height:1.9}
+
+/* فضفضة */
+.vent-panel{max-width:900px}.vent-panel textarea{min-height:170px;line-height:1.9}.vent-tools,.vent-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.vent-proposal{margin-top:18px;padding:18px;border:1px solid #dce4e8;border-radius:14px;background:#f4f5f2;white-space:pre-wrap;line-height:1.9;min-height:70px}.vent-note{margin-top:14px;color:#586779;font-size:.85rem;line-height:1.8}.vent-card{background:#fff;border:1px solid #e4e9ed;border-radius:14px;padding:18px}.vent-card p{white-space:pre-wrap;line-height:1.9}.vent-card small{color:#586779}.vent-actions button{font:inherit}
+@media(max-width:700px){.mobile-nav{overflow-x:auto}.mobile-nav button{min-width:64px}.vent-tools button{flex:1}}
