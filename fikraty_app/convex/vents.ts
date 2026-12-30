@@ -7,6 +7,21 @@ async function requireOwner(ctx: any) {
   return identity.subject as string;
 }
 
+function validateClientId(clientId: string) {
+  const normalized = clientId.trim();
+  if (!normalized) throw new Error("معرّف السجل غير صالح.");
+  if (normalized.length > 128) {
+    throw new Error("معرّف السجل أطول من الحد المسموح.");
+  }
+  return normalized;
+}
+
+function validateTimestamp(value: number, fieldName: string) {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`قيمة ${fieldName} غير صالحة.`);
+  }
+}
+
 export const list = query({
   args: {},
   handler: async (ctx) => {
@@ -28,19 +43,23 @@ export const save = mutation({
   },
   handler: async (ctx, args) => {
     const ownerId = await requireOwner(ctx);
+    const clientId = validateClientId(args.clientId);
     const text = args.text.trim();
     if (!text) throw new Error("لا يمكن حفظ نص فارغ.");
     if (text.length > 20000) throw new Error("النص أطول من الحد المسموح.");
+    validateTimestamp(args.createdAt, "تاريخ الإنشاء");
+    validateTimestamp(args.updatedAt, "تاريخ التعديل");
+
     const existing = await ctx.db
       .query("vents")
       .withIndex("by_owner_client", (q) =>
-        q.eq("ownerId", ownerId).eq("clientId", args.clientId),
+        q.eq("ownerId", ownerId).eq("clientId", clientId),
       )
       .unique();
 
     const values = {
       ownerId,
-      clientId: args.clientId.slice(0, 128),
+      clientId,
       text,
       createdAt: existing?.createdAt ?? args.createdAt,
       updatedAt: Math.max(args.updatedAt, Date.now()),
@@ -57,10 +76,11 @@ export const remove = mutation({
   args: { clientId: v.string() },
   handler: async (ctx, args) => {
     const ownerId = await requireOwner(ctx);
+    const clientId = validateClientId(args.clientId);
     const existing = await ctx.db
       .query("vents")
       .withIndex("by_owner_client", (q) =>
-        q.eq("ownerId", ownerId).eq("clientId", args.clientId),
+        q.eq("ownerId", ownerId).eq("clientId", clientId),
       )
       .unique();
     if (existing) await ctx.db.delete(existing._id);
