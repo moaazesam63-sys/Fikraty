@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#24364B" />
+  <meta name="description" content="فكرتي — مساحة شخصية لتنظيم الأفكار والمشروعات والمهام." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>فكرتي</title>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#home"><span class="brand-mark">✦</span><span><b>فكرتي</b><small>أفكارك.. خططك.. إنجازاتك</small></span></a>
+      <nav id="side-nav" aria-label="التنقل الرئيسي">
+        <button class="nav-item active" data-view="home">⌂ <span>الرئيسية</span></button>
+        <button class="nav-item" data-view="ideas">✧ <span>أفكاري</span></button>
+        <button class="nav-item" data-view="projects">▣ <span>مشروعاتي</span></button>
+        <button class="nav-item" data-view="tasks">✓ <span>مهامي</span></button>
+        <button class="nav-item" data-view="calendar">▦ <span>التقويم</span></button><button class="nav-item" data-view="vents">♡ <span>فضفضة</span></button>
+        <button class="nav-item" data-view="reports">▥ <span>تقاريري</span></button>
+      </nav>
+      <div class="privacy-note"><span class="online-dot"></span><b>بياناتك على جهازك</b><small>الحفظ المحلي مفعّل</small></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">مساحتك الشخصية</p><h1 id="page-title">مساحة أفكارك</h1></div>
+        <div class="top-actions"><span class="local-status">● يعمل محليًا</span><button class="avatar" aria-label="الإعدادات" data-view="settings">ف</button></div>
+      </header>
+
+      <section id="view-home" class="view active">
+        <div class="welcome-panel">
+          <div><p class="eyebrow light">كل إنجاز بدأ بفكرة</p><h2>أفكارك تستحق مكانًا يجمعها.</h2><p>التقط الفكرة، رتّبها، وحوّلها إلى خطوة قابلة للتنفيذ.</p><button class="primary-btn" id="welcome-add">＋ أضف فكرة جديدة</button></div>
+          <div class="sparkle" aria-hidden="true">✦</div>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon aqua">✧</span><div><small>كل الأفكار</small><strong id="ideas-count">0</strong></div></article>
+          <article class="stat-card"><span class="stat-icon gold">▣</span><div><small>المشروعات</small><strong id="projects-count">0</strong></div></article>
+          <article class="stat-card"><span class="stat-icon violet">✓</span><div><small>المهام المفتوحة</small><strong id="tasks-count">0</strong></div></article>
+          <article class="stat-card"><span class="stat-icon blue">✓</span><div><small>المهام المكتملة</small><strong id="done-count">0</strong></div></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">مساحة الالتقاط</p><h3>فكرة جديدة؟</h3></div><span class="panel-symbol">✧</span></div>
+            <form id="idea-form" class="quick-form">
+            <input type="hidden" id="idea-id" /><label for="idea-title">عنوان الفكرة</label><input id="idea-title" maxlength="100" placeholder="اكتب عنوانًا قصيرًا لفكرتك..." required /><label for="idea-notes">احكِ فكرتك باختصار</label><textarea id="idea-notes" rows="3" maxlength="2000" placeholder="اكتب أي تفاصيل تحب الاحتفاظ بها..."></textarea><div class="form-footer"><small id="form-hint">ستُحفظ على هذا الجهاز</small><div class="form-actions"><button class="text-btn" id="cancel-edit" type="button" hidden>إلغاء التعديل</button><button class="primary-btn" id="save-idea-btn" type="submit">حفظ الفكرة</button></div></div></form>
+          </section>
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">ما كتبته مؤخرًا</p><h3>أحدث الأفكار</h3></div><button class="text-btn" data-view="ideas">عرض الكل ←</button></div><div id="recent-ideas" class="item-list"><div class="empty-state">لسه مفيش أفكار هنا. ابدأ بتسجيل أول فكرة.</div></div></section>
+        </div>
+        <div class="offline-banner"><span>◉</span><div><b>مساحتك متاحة دون إنترنت</b><small>تقدر تسجل أفكارك وتراجعها حتى لو الاتصال غير متاح.</small></div><span class="offline-pill">حفظ محلي</span></div>
+      </section>
+
+      <section id="view-ideas" class="view"><div class="section-intro"><div><p class="eyebrow">كل ما يدور في ذهنك</p><h2>أفكاري</h2><p>مكان واحد للأفكار الكبيرة والصغيرة، قبل ما تتحول لمشروعات.</p></div></div><div class="ideas-toolbar"><input id="idea-search" type="search" placeholder="ابحث في أفكارك..." aria-label="ابحث في أفكارك" /><span id="search-count" aria-live="polite"></span></div><div id="all-ideas" class="idea-grid"><div class="empty-state">لم تضف أفكارًا بعد.</div></div></section>
+      <section id="view-projects" class="view">
+        <div class="section-intro"><div><p class="eyebrow">من الفكرة إلى التنفيذ</p><h2>مشروعاتي</h2><p>أنشئ مشروعًا واربطه بفكرة محفوظة، وتابع حالته من مكان واحد.</p></div></div>
+        <section class="panel manager-panel"><div class="panel-heading"><div><p class="eyebrow">مشروع جديد</p><h3>أضف مشروعًا</h3></div><span class="panel-symbol">▣</span></div>
+          <form id="project-form" class="quick-form"><label for="project-title">اسم المشروع</label><input id="project-title" maxlength="120" placeholder="مثال: تطوير موقعي الشخصي" required />
+            <label for="project-description">وصف مختصر</label><textarea id="project-description" rows="2" maxlength="1500" placeholder="ما الذي تريد إنجازه؟"></textarea>
+            <label for="project-idea">الفكرة المرتبطة (اختياري)</label><select id="project-idea"><option value="">بدون ربط حاليًا</option></select>
+            <label for="project-status">حالة المشروع</label><select id="project-status"><option value="planned">مخطط</option><option value="active">قيد التنفيذ</option><option value="paused">متوقف مؤقتًا</option><option value="done">مكتمل</option></select>
+            <div class="form-footer"><small>يحفظ محليًا على هذا الجهاز</small><button class="primary-btn" type="submit">حفظ المشروع</button></div></form>
+        </section><div class="manager-list-heading"><h3>كل المشروعات</h3><span id="projects-total" class="count-chip">0</span></div><div id="projects-list" class="manager-grid"><div class="empty-state">لا توجد مشروعات بعد.</div></div>
+      </section>
+      <section id="view-tasks" class="view">
+        <div class="section-intro"><div><p class="eyebrow">خطواتك القادمة</p><h2>مهامي</h2><p>حوّل خطتك إلى خطوات واضحة، واربط كل مهمة بمشروع عند الحاجة.</p></div></div>
+        <section class="panel manager-panel"><div class="panel-heading"><div><p class="eyebrow">مهمة جديدة</p><h3>أضف مهمة</h3></div><span class="panel-symbol">✓</span></div>
+          <form id="task-form" class="quick-form"><label for="task-title">عنوان المهمة</label><input id="task-title" maxlength="140" placeholder="ما الخطوة التي تريد تنفيذها؟" required />
+            <label for="task-notes">تفاصيل (اختياري)</label><textarea id="task-notes" rows="2" maxlength="1500" placeholder="تفاصيل تساعدك أثناء التنفيذ..."></textarea>
+            <div class="form-two"><div><label for="task-project">المشروع المرتبط</label><select id="task-project"><option value="">بدون مشروع</option></select></div><div><label for="task-due">تاريخ الاستحقاق</label><input id="task-due" type="date" /></div></div><div class="form-two"><div><label for="task-priority">الأولوية</label><select id="task-priority"><option value="normal">عادية</option><option value="low">منخفضة</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select></div><div><label for="task-reminder">موعد التذكير (اختياري)</label><input id="task-reminder" type="datetime-local" /></div></div>
+            <div class="form-footer"><small>يمكنك تحديث حالة المهمة لاحقًا</small><button class="primary-btn" type="submit">حفظ المهمة</button></div></form>
+        </section><div class="manager-list-heading"><h3>قائمة المهام</h3><span id="tasks-total" class="count-chip">0</span></div><div id="tasks-list" class="manager-grid"><div class="empty-state">لا توجد مهام بعد.</div></div>
+      </section>
+      <section id="view-calendar" class="view"><div class="section-intro"><div><p class="eyebrow">نظرة على وقتك</p><h2>التقويم والتذكيرات</h2><p>مواعيد المهام القادمة والمتأخرة، مع تذكيرات تظهر عند فتح التطبيق.</p></div></div><div class="calendar-toolbar"><button class="primary-btn" id="enable-notifications" type="button">تفعيل إشعارات المتصفح</button><span id="notification-status">التذكيرات داخل التطبيق مفعّلة عند فتحه</span></div><div class="calendar-columns"><section><div class="manager-list-heading"><h3>مهام اليوم والمتأخرة</h3><span class="count-chip" id="overdue-count">0</span></div><div id="overdue-list" class="manager-grid"></div></section><section><div class="manager-list-heading"><h3>القادمة خلال 30 يومًا</h3><span class="count-chip" id="upcoming-count">0</span></div><div id="upcoming-list" class="manager-grid"></div></section></div><div class="manager-list-heading"><h3>كل التذكيرات المحددة</h3></div><div id="reminders-list" class="manager-grid"></div></section>
+      <section id="view-vents" class="view">
+        <div class="section-intro"><div><p class="eyebrow">مساحة خاصة وآمنة</p><h2>فضفضة</h2><p>اكتب أفكارك ومشاعرك بحرية. النص الأصلي محفوظ كما كتبته ولا يُستبدل بالاقتراحات.</p></div></div>
+        <section class="panel vent-panel"><form id="vent-form" class="quick-form"><label for="vent-text">مساحتك للكتابة</label><textarea id="vent-text" rows="7" maxlength="12000" placeholder="اكتب ما يشغل بالك..."></textarea><div class="form-actions"><button class="text-btn" id="vent-mic" type="button">🎙 إدخال صوتي</button><button class="primary-btn" type="submit">حفظ النص</button></div></form>
+        <div class="vent-tools"><button class="primary-btn" id="vent-rewrite" type="button">اقتراح صياغة أوضح</button><button class="text-btn" id="vent-ideas" type="button">اقتراح إضافات للتفكير</button></div>
+        <div id="vent-proposal" class="vent-proposal" aria-live="polite">ستظهر الاقتراحات هنا للمراجعة، دون تعديل النص الأصلي.</div>
+        <p class="vent-note">ملاحظة: أدوات الصياغة الحالية محلية وأولية وليست اتصالًا بخدمة ذكاء اصطناعي. إنشاء الفيديو والمزامنة السحابية غير مفعّلين في هذه النسخة.</p></section>
+        <div class="manager-list-heading"><h3>نصوصك المحفوظة</h3></div><div id="vents-list" class="manager-grid"></div>
+      </section>
+      <section id="view-reports" class="view"><div class="section-intro"><div><p class="eyebrow">صورة أوضح لتقدمك</p><h2>تقاريري</h2><p>تقارير أسبوعية عن الأفكار والمشروعات والإنجازات.</p></div></div><div class="placeholder-panel"><span>▥</span><h3>التقارير قيد التجهيز</h3><p>ستعتمد التقارير على بيانات فعلية محفوظة، لا أرقام تجريبية.</p></div></section>
+      <section id="view-settings" class="view"><div class="section-intro"><div><p class="eyebrow">تحكم في تجربتك</p><h2>الإعدادات</h2></div></div><div class="placeholder-panel"><span>⚙</span><h3>إعدادات التطبيق</h3><p>سيتم لاحقًا إضافة النسخ الاحتياطي، والمزامنة الاختيارية، وإدارة النماذج المحلية.</p></div></section>
+      <footer>فكرتي <span>•</span> إصدار تأسيسي تجريبي — البيانات محفوظة محليًا</footer>
+    </main>
+  </div>
+  <nav class="mobile-nav" aria-label="التنقل للموبايل"><button class="active" data-view="home">⌂<small>الرئيسية</small></button><button data-view="ideas">✧<small>أفكاري</small></button><button data-view="projects">▣<small>مشروعاتي</small></button><button data-view="tasks">✓<small>مهامي</small></button><button data-view="calendar">▦<small>التقويم</small></button><button data-view="vents">♡<small>فضفضة</small></button></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
