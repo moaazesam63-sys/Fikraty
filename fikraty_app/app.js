@@ -180,7 +180,7 @@ function ventProposal(text, mode) {
   if (mode === 'rewrite') return clean ? 'صياغة مقترحة للمراجعة:\n\n' + clean.replace(/\s*([،؛.!؟])\s*/g, '$1 ').replace(/(^|\n)([ا-ي])/g, '$1$2') : '';
   return clean ? 'أفكار يمكن التفكير فيها:\n• ما الفكرة الأساسية التي تريد أن تصل للقارئ؟\n• هل توجد زاوية أخرى أو درس عملي يمكن إضافته؟\n• ما الخطوة الصغيرة التي يمكن استخلاصها من التجربة؟' : '';
 }
-async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar(), renderVents()]); }
+async async function renderAll() { await Promise.all([renderIdeas(), renderProjects(), renderTasks(), renderCalendar(), renderVents()]); }
 function navigate(view) {
   document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
@@ -188,7 +188,7 @@ function navigate(view) {
   document.getElementById('page-title').textContent = titles[view] || 'فكرتي';
   window.scrollTo({top:0,behavior:'smooth'});
 }
-async function init() {
+async async function init() {
   try { await openDatabase(); await renderAll(); }
   catch (error) { showToast(error.message || 'تعذر فتح مساحة الحفظ المحلية.'); }
   document.addEventListener('click', async event => {
